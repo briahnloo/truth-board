@@ -130,7 +130,7 @@ def calculate_conflict_priority(event: Event) -> float:
     # 3. RECENCY (0-35 points) - INCREASED from 25 to give novelty more weight
     # ============================================================
     # Time decay: breaking news gets priority, old news fades
-    # IMPROVED: Increased recency weight to prevent old conflicts from dominating
+    # Increased recency weight to prevent old conflicts from dominating
     # even when they had high importance at the time of discovery
 
     now = datetime.utcnow()
@@ -151,7 +151,7 @@ def calculate_conflict_priority(event: Event) -> float:
     else:
         # After 3 days, gradual decay but don't completely zero out
         # Important conflicts should still appear even if older
-        # IMPROVED: Slower decay curve - new articles get better boost
+        # Slower decay curve - new articles get better boost
         days_old = hours_since / 24
         decay_score = max(0.5, 5 - (days_old - 3) * 0.2)  # Slower decay (was 0.3)
         score += decay_score

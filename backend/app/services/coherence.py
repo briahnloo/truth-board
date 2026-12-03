@@ -116,7 +116,7 @@ def calculate_narrative_coherence(
     # Determine conflict severity
     severity = determine_conflict_severity(coherence)
 
-    # CRITICAL: Only flag as conflict if politically diverse
+    # Only flag as conflict if politically diverse
     if severity != "none":
         # Check if we have left AND right coverage
         politically_diverse = has_political_diversity(articles)
@@ -1530,7 +1530,7 @@ def generate_detailed_conflict_explanation(
 
     logger = logging.getLogger(__name__)
 
-    # OPTIMIZATION: Skip LLM calls for low-importance events
+    # Skip LLM calls for low-importance events
     if importance_score is not None and importance_score < 60:
         logger.debug(
             f"Skipping LLM explanation for low-importance event (score: {importance_score})"

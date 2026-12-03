@@ -44,7 +44,7 @@ def calculate_aged_importance(event: Event) -> float:
 
     base_importance = event.importance_score or 0
 
-    # PHASE 1: Exponential decay over 7 days (168 hours for 50% decay)
+    # Exponential decay over 7 days (168 hours for 50% decay)
     # Half-life: ~120 hours means importance halves every 5 days
     decay_factor = math.exp(-hours_old / 120)
     aged_importance = base_importance * decay_factor
@@ -83,7 +83,7 @@ def calculate_recency_score(event: Event) -> float:
     hours_old = (now - event.last_seen).total_seconds() / 3600
 
     if hours_old <= 4:
-        return 1.0  # PHASE 1: Breaking news - maximum priority
+        return 1.0  # Breaking news - maximum priority
     elif hours_old <= 12:
         return 0.90  # Fresh stories still highly relevant
     elif hours_old <= 24:
@@ -93,7 +93,7 @@ def calculate_recency_score(event: Event) -> float:
     elif hours_old <= 72:
         return 0.20  # Three days - becoming stale
     else:
-        # PHASE 1: Faster exponential decay after 72h
+        # Faster exponential decay after 72h
         # Half-life: ~180 hours (7.5 days) instead of 240 hours
         # At day 7: ≈0.005, at day 14: ≈0.00001
         return 0.05 * math.exp(-hours_old / 180)
@@ -278,7 +278,7 @@ def calculate_balanced_ranking_score(
     if category_dist is None:
         category_dist = {}
 
-    # PHASE 3: Get weights based on confidence tier
+    # Get weights based on confidence tier
     tier_weights = {
         "confirmed": {"importance": 0.20, "quality": 0.20, "recency": 0.60},
         "developing": {"importance": 0.15, "quality": 0.15, "recency": 0.70},
@@ -292,11 +292,11 @@ def calculate_balanced_ranking_score(
     recency_weight = weights["recency"]
 
     # Calculate components
-    aged_importance = calculate_aged_importance(event)  # PHASE 1: Exponential decay
+    aged_importance = calculate_aged_importance(event)  # Exponential decay
     importance_normalized = (aged_importance or 0) / 100.0  # Normalize to 0-1.0
 
     quality = calculate_quality_score(event)
-    recency = calculate_recency_score(event)  # PHASE 1: Aggressive brackets
+    recency = calculate_recency_score(event)  # Aggressive brackets
 
     # Combine with weights
     balanced_score = (
@@ -305,11 +305,11 @@ def calculate_balanced_ranking_score(
         + recency_weight * recency
     )
 
-    # PHASE 2: Apply story momentum (developing vs stale)
+    # Apply story momentum (developing vs stale)
     momentum_boost = calculate_story_momentum(event)
     balanced_score *= momentum_boost
 
-    # PHASE 2: Apply enhanced diversity bonus
+    # Apply enhanced diversity bonus
     diversity_bonus = calculate_diversity_bonus(event, top_events, position, category_dist)
     final_score = balanced_score * diversity_bonus
 
@@ -336,7 +336,7 @@ def rank_events(events: list, confidence_tier: str = "all") -> list:
     if not events:
         return []
 
-    # PHASE 2: Calculate category distribution for diversity bonuses
+    # Calculate category distribution for diversity bonuses
     # First pass: score without category distribution
     scored_events = []
     for event in events:
@@ -346,7 +346,7 @@ def rank_events(events: list, confidence_tier: str = "all") -> list:
     # Sort by score
     scored_events.sort(key=lambda x: x[1], reverse=True)
 
-    # PHASE 2: Get top events and category distribution for recalculation
+    # Get top events and category distribution for recalculation
     top_events = [e[0] for e in scored_events[:5]]
     category_dist = get_category_distribution([e[0] for e in scored_events])
 

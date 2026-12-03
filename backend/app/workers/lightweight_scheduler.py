@@ -142,7 +142,7 @@ def run_lightweight_ingestion() -> dict:
                     db.add(event)
                     db.flush()  # Flush to get the event ID
 
-                    # CRITICAL FIX: Link article to event by setting cluster_id
+                    # Link article to event by setting cluster_id
                     # This enables search to find articles via cluster_id -> event mapping
                     # Without this, search returns 0 results in lightweight mode
                     article.cluster_id = event.id

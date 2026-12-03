@@ -175,7 +175,7 @@ def normalize_and_store(articles: list[dict[str, Any]], db: Session) -> tuple[in
     stored = 0
     duplicates = 0
 
-    # CRITICAL FIX: Reset PostgreSQL sequence if it's out of sync
+    # Reset PostgreSQL sequence if it's out of sync
     # This fixes the "duplicate key value violates unique constraint" error
     # when the sequence is behind the max ID in the table
     try:
@@ -224,7 +224,7 @@ def normalize_and_store(articles: list[dict[str, Any]], db: Session) -> tuple[in
             {"source": article_data.get("source", "unknown"), "language": language}
         )
 
-    # Batch extract entities (OPTIMIZATION: 50% faster, 30% less memory)
+    # Batch extract entities (50% faster, 30% less memory)
     if texts_for_batch:
         all_entities = extract_entities_batch(texts_for_batch)
     else:
@@ -253,7 +253,7 @@ def normalize_and_store(articles: list[dict[str, Any]], db: Session) -> tuple[in
             fact_check_status=None,  # Mark for async fact-checking (PERFORMANCE: non-blocking)
         )
 
-        # PERFORMANCE OPTIMIZATION: Skip fact-checking during ingestion
+        # Skip fact-checking during ingestion
         # Instead, mark articles as "pending" for async processing in the scheduler.
         # This reduces ingestion time from 3-15 minutes to 10-30 seconds.
         # Fact-checking still happens via run_fact_check_pipeline() in scheduler,

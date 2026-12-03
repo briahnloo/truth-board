@@ -204,9 +204,9 @@ async def get_events(
     # Fetch all matching events (will be filtered/paginated in Python for better control)
     all_events = query.all()
 
-    # PHASE 1: Reweighted algorithm (65% recency, 15% importance, 20% quality)
-    # PHASE 2: Category diversity and story momentum boosts
-    # PHASE 3: Section-specific weights based on confidence tier
+    # Reweighted algorithm (65% recency, 15% importance, 20% quality)
+    # Category diversity and story momentum boosts
+    # Section-specific weights based on confidence tier
     # Weights vary by section:
     #   - Confirmed: 60% Recency | 20% Importance | 20% Quality
     #   - Developing: 70% Recency | 15% Importance | 15% Quality
@@ -216,7 +216,7 @@ async def get_events(
     # Apply pagination after sorting
     events = all_events[offset : offset + limit]
 
-    # Build response with sources - PERFORMANCE OPTIMIZATION: Batch load articles
+    # Build response with sources; Batch load articles
     # Instead of N+1 queries (1 per event), we get all articles in one query
     results = []
 
@@ -348,9 +348,9 @@ async def search_events(
     # Fetch all matching events and apply improved ranking
     all_events = query.all()
 
-    # PHASE 1: Reweighted algorithm (65% recency, 15% importance, 20% quality)
-    # PHASE 2: Category diversity and story momentum boosts
-    # PHASE 3: Section-specific weights (using 'all' tier for search results)
+    # Reweighted algorithm (65% recency, 15% importance, 20% quality)
+    # Category diversity and story momentum boosts
+    # Section-specific weights (using 'all' tier for search results)
     all_events = rank_events(all_events, confidence_tier="all")
 
     # Apply pagination after sorting
@@ -460,7 +460,7 @@ async def get_conflict_events(
     )
 
     # ADDITIONAL FILTER: Check for political diversity in results
-    # PERFORMANCE OPTIMIZATION: Batch load articles instead of N+1 queries
+    # Batch load articles instead of N+1 queries
     results = []
 
     # Get all event IDs

@@ -486,7 +486,7 @@ def extract_developing_excerpts(db: Session, max_events: int = 10) -> int:
 
     processed = 0
 
-    # OPTIMIZATION: Use memory-safe processing context
+    # Use memory-safe processing context
     with memory_safe_processing(
         db, cleanup_interval=1, description="developing excerpts"
     ) as mem_ctx:
@@ -560,16 +560,14 @@ def extract_conflict_excerpts(db: Session, max_events: int = 15) -> int:
     from app.services.embed import generate_embeddings
 
     # Find conflict events without excerpts
-    # OPTIMIZATION: Only process high-importance conflicts to save LLM API costs
+    # Only process high-importance conflicts to save LLM API costs
     # Events with importance_score >= 60 get full analysis with LLM excerpt extraction
     # Lower-importance events use generic excerpts (faster, no LLM cost)
     conflicts = (
         db.query(Event)
         .filter(Event.has_conflict == True)  # Must have conflict flag
         .filter(Event.conflict_explanation_json != None)  # Has perspectives
-        .filter(
-            Event.importance_score >= 60
-        )  # Only high-importance events (OPTIMIZATION: save 70% LLM costs)
+        .filter(Event.importance_score >= 60)  # Only high-importance events (save 70% LLM costs)
         .order_by(Event.importance_score.desc())  # Highest importance first
         .limit(max_events)
         .all()
@@ -577,7 +575,7 @@ def extract_conflict_excerpts(db: Session, max_events: int = 15) -> int:
 
     processed = 0
 
-    # OPTIMIZATION: Use memory-safe processing context
+    # Use memory-safe processing context
     with memory_safe_processing(db, cleanup_interval=1, description="conflict excerpts") as mem_ctx:
         for event in conflicts:
             try:
@@ -658,7 +656,7 @@ def reevaluate_event_conflicts(db: Session, hours: int = 48) -> int:
 
     status_changes = 0
 
-    # OPTIMIZATION: Use memory-safe processing context
+    # Use memory-safe processing context
     with memory_safe_processing(
         db, cleanup_interval=2, description="conflict re-evaluation"
     ) as mem_ctx:

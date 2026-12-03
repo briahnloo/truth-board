@@ -311,7 +311,7 @@ def cluster_unmatched_articles(
         texts = [f"{a.title} {a.summary or ''}" for a in articles]
         embeddings = generate_embeddings(texts)
 
-    # OPTIMIZATION: Use sparse KNN clustering instead of full distance matrix
+    # Use sparse KNN clustering instead of full distance matrix
     from app.services.sparse_clustering import cluster_with_sparse_knn
 
     labels = cluster_with_sparse_knn(
@@ -392,11 +392,11 @@ def cluster_articles(db: Session) -> int:
         f"Clustering {len(new_articles)} articles against {len(active_events)} active events..."
     )
 
-    # OPTIMIZATION: Generate all article embeddings at once (batch processing)
+    # Generate all article embeddings at once (batch processing)
     article_texts = [f"{a.title} {a.summary or ''}" for a in new_articles]
     article_embeddings = generate_embeddings(article_texts)
 
-    # OPTIMIZATION: Pre-compute event embeddings once (cache them)
+    # Pre-compute event embeddings once (cache them)
     event_embedding_cache = {}
     for event in active_events:
         event_articles = db.query(Article).filter(Article.cluster_id == event.id).limit(5).all()
