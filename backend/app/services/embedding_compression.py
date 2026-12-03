@@ -11,17 +11,18 @@ Strategy:
 - Decompress on-the-fly for similarity calculations
 """
 
-import numpy as np
-from typing import Tuple, List, Optional, Dict
-from datetime import datetime, timedelta
-from loguru import logger
-from dataclasses import dataclass
 import struct
+from dataclasses import dataclass
+from datetime import datetime
+
+import numpy as np
+from loguru import logger
 
 
 @dataclass
 class QuantizationStats:
     """Quantization statistics"""
+
     min_value: float
     max_value: float
     scale: float
@@ -33,9 +34,8 @@ class EmbeddingQuantizer:
 
     @staticmethod
     def quantize_to_uint8(
-        embedding: np.ndarray,
-        stats: Optional[QuantizationStats] = None
-    ) -> Tuple[np.ndarray, QuantizationStats]:
+        embedding: np.ndarray, stats: QuantizationStats | None = None
+    ) -> tuple[np.ndarray, QuantizationStats]:
         """
         Quantize float32 embedding to uint8 using linear scaling.
 
@@ -65,19 +65,13 @@ class EmbeddingQuantizer:
 
         # Store stats for dequantization
         quant_stats = QuantizationStats(
-            min_value=min_val,
-            max_value=max_val,
-            scale=range_val / 255.0,
-            offset=min_val
+            min_value=min_val, max_value=max_val, scale=range_val / 255.0, offset=min_val
         )
 
         return quantized, quant_stats
 
     @staticmethod
-    def dequantize_from_uint8(
-        quantized: np.ndarray,
-        stats: QuantizationStats
-    ) -> np.ndarray:
+    def dequantize_from_uint8(quantized: np.ndarray, stats: QuantizationStats) -> np.ndarray:
         """
         Dequantize uint8 embedding back to float32.
 
@@ -94,9 +88,8 @@ class EmbeddingQuantizer:
 
     @staticmethod
     def benchmark_quantization(
-        embeddings: np.ndarray,
-        n_samples: int = 1000
-    ) -> Tuple[float, float, float]:
+        embeddings: np.ndarray, n_samples: int = 1000
+    ) -> tuple[float, float, float]:
         """
         Benchmark quantization quality.
 
@@ -139,16 +132,10 @@ class EmbeddingQuantizer:
             j = np.random.randint(0, n)
 
             # Original similarity
-            sim_original = float(cosine_similarity(
-                [embeddings[i]],
-                [embeddings[j]]
-            )[0, 0])
+            sim_original = float(cosine_similarity([embeddings[i]], [embeddings[j]])[0, 0])
 
             # After quantization
-            sim_quantized = float(cosine_similarity(
-                [dequantized[i]],
-                [dequantized[j]]
-            )[0, 0])
+            sim_quantized = float(cosine_similarity([dequantized[i]], [dequantized[j]])[0, 0])
 
             # Error
             error = abs(sim_original - sim_quantized) / (abs(sim_original) + 1e-10)
@@ -172,15 +159,10 @@ class AdaptiveCompressionManager:
             compression_age_hours: Compress embeddings older than this
         """
         self.compression_age_hours = compression_age_hours
-        self.compressed_embeddings: Dict[int, Tuple[np.ndarray, QuantizationStats]] = {}
-        self.full_embeddings: Dict[int, np.ndarray] = {}
+        self.compressed_embeddings: dict[int, tuple[np.ndarray, QuantizationStats]] = {}
+        self.full_embeddings: dict[int, np.ndarray] = {}
 
-    def store_embedding(
-        self,
-        embedding_id: int,
-        embedding: np.ndarray,
-        created_at: datetime
-    ):
+    def store_embedding(self, embedding_id: int, embedding: np.ndarray, created_at: datetime):
         """
         Store embedding with adaptive compression.
 
@@ -199,9 +181,11 @@ class AdaptiveCompressionManager:
         else:
             # Keep recent embeddings full precision
             self.full_embeddings[embedding_id] = embedding.astype(np.float32)
-            logger.debug(f"Stored embedding {embedding_id} as full precision (age={age_hours:.1f}h)")
+            logger.debug(
+                f"Stored embedding {embedding_id} as full precision (age={age_hours:.1f}h)"
+            )
 
-    def retrieve_embedding(self, embedding_id: int) -> Optional[np.ndarray]:
+    def retrieve_embedding(self, embedding_id: int) -> np.ndarray | None:
         """
         Retrieve embedding, decompressing if needed.
 
@@ -231,7 +215,7 @@ class AdaptiveCompressionManager:
 
         # This would need external timestamp tracking
         # For now, compress oldest 50% of full embeddings
-        for emb_id in list(self.full_embeddings.keys())[:len(self.full_embeddings) // 2]:
+        for emb_id in list(self.full_embeddings.keys())[: len(self.full_embeddings) // 2]:
             ids_to_compress.append(emb_id)
 
         for emb_id in ids_to_compress:
@@ -241,7 +225,7 @@ class AdaptiveCompressionManager:
 
         logger.info(f"Compressed {len(ids_to_compress)} old embeddings")
 
-    def get_memory_usage(self) -> Dict[str, float]:
+    def get_memory_usage(self) -> dict[str, float]:
         """
         Get current memory usage.
 
@@ -267,10 +251,7 @@ class EmbeddingStorageCodec:
     """Encode/decode embeddings for storage in database or cache"""
 
     @staticmethod
-    def encode_compressed(
-        embedding: np.ndarray,
-        compress: bool = True
-    ) -> bytes:
+    def encode_compressed(embedding: np.ndarray, compress: bool = True) -> bytes:
         """
         Encode embedding to bytes (optionally compressed).
 
@@ -287,8 +268,8 @@ class EmbeddingStorageCodec:
             quantized, stats = EmbeddingQuantizer.quantize_to_uint8(embedding)
             # Pack as: [quantized_data][min_value][max_value]
             quantized_bytes = quantized.tobytes()
-            min_bytes = struct.pack('f', stats.min_value)
-            max_bytes = struct.pack('f', stats.max_value)
+            min_bytes = struct.pack("f", stats.min_value)
+            max_bytes = struct.pack("f", stats.max_value)
             return quantized_bytes + min_bytes + max_bytes
         else:
             # Store as float32
@@ -296,9 +277,7 @@ class EmbeddingStorageCodec:
 
     @staticmethod
     def decode_compressed(
-        data: bytes,
-        dimension: int = 384,
-        was_compressed: bool = True
+        data: bytes, dimension: int = 384, was_compressed: bool = True
     ) -> np.ndarray:
         """
         Decode bytes back to embedding.
@@ -318,14 +297,14 @@ class EmbeddingStorageCodec:
             max_bytes = data[-4:]
 
             quantized = np.frombuffer(quantized_bytes, dtype=np.uint8)
-            min_val = struct.unpack('f', min_bytes)[0]
-            max_val = struct.unpack('f', max_bytes)[0]
+            min_val = struct.unpack("f", min_bytes)[0]
+            max_val = struct.unpack("f", max_bytes)[0]
 
             stats = QuantizationStats(
                 min_value=min_val,
                 max_value=max_val,
                 scale=(max_val - min_val) / 255.0,
-                offset=min_val
+                offset=min_val,
             )
 
             return EmbeddingQuantizer.dequantize_from_uint8(quantized, stats)
@@ -335,10 +314,8 @@ class EmbeddingStorageCodec:
 
 
 def estimate_compression_savings(
-    num_embeddings: int,
-    embedding_dim: int = 384,
-    compression_ratio: float = 0.25
-) -> Dict[str, float]:
+    num_embeddings: int, embedding_dim: int = 384, compression_ratio: float = 0.25
+) -> dict[str, float]:
     """
     Estimate memory savings from compression.
 

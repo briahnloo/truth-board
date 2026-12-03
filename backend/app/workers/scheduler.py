@@ -1,23 +1,28 @@
 """APScheduler worker for periodic ingestion pipeline"""
 
-import gc
 import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional
 
 import requests
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from loguru import logger
+from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.memory_utils import clear_session_cache, memory_safe_processing, MemoryProfiler
+from app.core.memory_utils import memory_safe_processing
 from app.core.retry_utils import RetryConfig, get_retry_config_for_source, retry_with_backoff
 from app.db import SessionLocal, init_db
 from app.models import Article, Event
 from app.services.cluster import cluster_articles
+
+# Import processors
+from app.services.fact_check import FactChecker
 
 # Import fetchers
 from app.services.fetch.gdelt import fetch_gdelt_articles
@@ -26,18 +31,11 @@ from app.services.fetch.newsapi import fetch_newsapi_articles
 from app.services.fetch.ngos_usgs_who_nasa_ocha import fetch_all_ngo_gov
 from app.services.fetch.reddit import fetch_reddit_articles
 from app.services.fetch.rss import fetch_rss_articles
-
-# Import processors
-from app.services.fact_check import FactChecker
 from app.services.normalize import normalize_and_store
 from app.services.score import score_recent_events
-from apscheduler.schedulers.blocking import BlockingScheduler
-from apscheduler.triggers.cron import CronTrigger
-from apscheduler.triggers.interval import IntervalTrigger
-from sqlalchemy.orm import Session
 
 # Global metrics tracking
-pipeline_metrics: Dict[str, Dict] = {
+pipeline_metrics: dict[str, dict] = {
     "source_stats": {},
     "last_run": None,
     "total_runs": 0,
@@ -47,30 +45,32 @@ pipeline_metrics: Dict[str, Dict] = {
 def get_current_interval() -> int:
     """
     Determine current ingestion interval based on time of day.
-    
+
     Returns peak interval during peak hours, off-peak interval otherwise.
     """
     current_hour = datetime.now().hour
-    
+
     if settings.peak_hours_start <= current_hour < settings.peak_hours_end:
         return settings.ingestion_interval_peak
     else:
         return settings.ingestion_interval_offpeak
 
 
-def log_step_metrics(step_name: str, duration: float, items_processed: int = 0, extra_info: str = ""):
+def log_step_metrics(
+    step_name: str, duration: float, items_processed: int = 0, extra_info: str = ""
+):
     """Log metrics for a pipeline step using structured logging"""
     if duration < 60:
         logger.info(
-            f"{step_name}: Completed in {duration:.1f}s "
-            f"(items={items_processed}, {extra_info})" if extra_info else
-            f"{step_name}: Completed in {duration:.1f}s (items={items_processed})"
+            f"{step_name}: Completed in {duration:.1f}s " f"(items={items_processed}, {extra_info})"
+            if extra_info
+            else f"{step_name}: Completed in {duration:.1f}s (items={items_processed})"
         )
     else:
         logger.warning(
-            f"{step_name}: Took {duration:.1f}s (slow!) "
-            f"(items={items_processed}, {extra_info})" if extra_info else
-            f"{step_name}: Took {duration:.1f}s (slow!) (items={items_processed})"
+            f"{step_name}: Took {duration:.1f}s (slow!) " f"(items={items_processed}, {extra_info})"
+            if extra_info
+            else f"{step_name}: Took {duration:.1f}s (slow!) (items={items_processed})"
         )
 
 
@@ -87,9 +87,9 @@ def send_discord_alert(message: str) -> None:
     except requests.Timeout:
         logger.warning("Discord alert timeout (5s exceeded)")
     except requests.RequestException as e:
-        logger.warning(f"Discord alert failed (network error): {type(e).__name__}: {str(e)}")
+        logger.warning(f"Discord alert failed (network error): {type(e).__name__}: {e!s}")
     except Exception as e:
-        logger.error(f"Discord alert failed (unexpected error): {type(e).__name__}: {str(e)}")
+        logger.error(f"Discord alert failed (unexpected error): {type(e).__name__}: {e!s}")
 
 
 def cleanup_old_articles(db: Session) -> int:
@@ -98,27 +98,29 @@ def cleanup_old_articles(db: Session) -> int:
 
     try:
         deleted = (
-            db.query(Article)
-            .filter(Article.ingested_at < cutoff)
-            .delete(synchronize_session=False)
+            db.query(Article).filter(Article.ingested_at < cutoff).delete(synchronize_session=False)
         )
 
         db.commit()
 
         if deleted > 0:
-            logger.info(f"Cleaned up {deleted} articles older than {settings.article_retention_days} days")
+            logger.info(
+                f"Cleaned up {deleted} articles older than {settings.article_retention_days} days"
+            )
         else:
             logger.debug(f"No articles older than {settings.article_retention_days} days found")
 
         return deleted
 
     except Exception as e:
-        logger.error(f"Cleanup failed: {type(e).__name__}: {str(e)}")
+        logger.error(f"Cleanup failed: {type(e).__name__}: {e!s}")
         db.rollback()
         return 0
 
 
-def fact_check_single_article(article_id: int, title: str, summary: str, url: str, source: str) -> tuple:
+def fact_check_single_article(
+    article_id: int, title: str, summary: str, url: str, source: str
+) -> tuple:
     """
     Fact-check a single article with retry logic (thread-safe).
 
@@ -145,7 +147,7 @@ def fact_check_single_article(article_id: int, title: str, summary: str, url: st
     except Exception as e:
         logger.warning(
             f"fact_check_article_{article_id}: Failed after {config.max_attempts} attempts: "
-            f"{type(e).__name__}: {str(e)}"
+            f"{type(e).__name__}: {e!s}"
         )
         return (article_id, "unverified", None, e)
 
@@ -220,7 +222,7 @@ def run_fact_check_pipeline(db: Session, max_articles: int = None) -> tuple[int,
 
                     if error:
                         logger.warning(
-                            f"Article {article_id}: Failed fact-check: {type(error).__name__}: {str(error)}"
+                            f"Article {article_id}: Failed fact-check: {type(error).__name__}: {error!s}"
                         )
                         article.fact_check_status = "unverified"
                         errors += 1
@@ -254,7 +256,7 @@ def run_fact_check_pipeline(db: Session, max_articles: int = None) -> tuple[int,
 
                 except Exception as e:
                     logger.error(
-                        f"Article {article.id}: Failed to process result: {type(e).__name__}: {str(e)}"
+                        f"Article {article.id}: Failed to process result: {type(e).__name__}: {e!s}"
                     )
                     article.fact_check_status = "unverified"
                     db.commit()
@@ -285,9 +287,7 @@ def run_fact_check_pipeline(db: Session, max_articles: int = None) -> tuple[int,
                     flagged += 1
 
                     if status == "false":
-                        alert_msg = (
-                            f"False claim: {article.title[:80]}... ({len(flags)} flags)"
-                        )
+                        alert_msg = f"False claim: {article.title[:80]}... ({len(flags)} flags)"
                         logger.warning(alert_msg)
                         send_discord_alert(alert_msg)
                 else:
@@ -299,7 +299,7 @@ def run_fact_check_pipeline(db: Session, max_articles: int = None) -> tuple[int,
 
             except Exception as e:
                 logger.warning(
-                    f"Article {article.id}: Fact-check failed: {type(e).__name__}: {str(e)}"
+                    f"Article {article.id}: Fact-check failed: {type(e).__name__}: {e!s}"
                 )
                 article.fact_check_status = "unverified"
                 db.commit()
@@ -311,7 +311,7 @@ def run_fact_check_pipeline(db: Session, max_articles: int = None) -> tuple[int,
     return checked, flagged
 
 
-def fetch_articles_from_source(source_name: str, fetcher) -> tuple[List[Dict], Optional[Exception]]:
+def fetch_articles_from_source(source_name: str, fetcher) -> tuple[list[dict], Exception | None]:
     """
     Fetch articles from a single source with retry logic.
 
@@ -334,12 +334,12 @@ def fetch_articles_from_source(source_name: str, fetcher) -> tuple[List[Dict], O
     except Exception as e:
         logger.error(
             f"fetch_{source_name}: Failed permanently after {config.max_attempts} attempts: "
-            f"{type(e).__name__}: {str(e)}"
+            f"{type(e).__name__}: {e!s}"
         )
         return [], e
 
 
-def fetch_articles_parallel() -> List[Dict]:
+def fetch_articles_parallel() -> list[dict]:
     """
     Fetch articles from all sources in parallel with proper error handling and retries.
 
@@ -441,7 +441,7 @@ def fetch_articles_parallel() -> List[Dict]:
             except Exception as e:
                 logger.error(
                     f"fetch_{source_name}: Unexpected error retrieving result: "
-                    f"{type(e).__name__}: {str(e)}"
+                    f"{type(e).__name__}: {e!s}"
                 )
                 pipeline_metrics["source_stats"][source_name] = {
                     "count": 0,
@@ -487,12 +487,16 @@ def extract_developing_excerpts(db: Session, max_events: int = 10) -> int:
     processed = 0
 
     # OPTIMIZATION: Use memory-safe processing context
-    with memory_safe_processing(db, cleanup_interval=1, description="developing excerpts") as mem_ctx:
+    with memory_safe_processing(
+        db, cleanup_interval=1, description="developing excerpts"
+    ) as mem_ctx:
         for event in developing:
             try:
                 # Check if already has excerpts
                 explanation = json.loads(event.conflict_explanation_json)
-                if any(p.get("representative_excerpts") for p in explanation.get("perspectives", [])):
+                if any(
+                    p.get("representative_excerpts") for p in explanation.get("perspectives", [])
+                ):
                     continue  # Already has excerpts
 
                 # Get articles
@@ -508,13 +512,13 @@ def extract_developing_excerpts(db: Session, max_events: int = 10) -> int:
                 if has_political_diversity(articles):
                     perspectives, articles_by_perspective = group_by_political_bias(articles)
                 else:
-                    perspectives, articles_by_perspective = identify_narrative_perspectives(articles, embeddings)
+                    perspectives, articles_by_perspective = identify_narrative_perspectives(
+                        articles, embeddings
+                    )
 
                 # Generate with forced excerpt extraction
                 updated_explanation = generate_conflict_explanation(
-                    perspectives,
-                    articles_by_perspective,
-                    force_excerpt_extraction=True
+                    perspectives, articles_by_perspective, force_excerpt_extraction=True
                 )
 
                 event.conflict_explanation_json = json.dumps(asdict(updated_explanation))
@@ -523,7 +527,9 @@ def extract_developing_excerpts(db: Session, max_events: int = 10) -> int:
                 mem_ctx.mark_processed()
 
             except Exception as e:
-                logger.warning(f"Failed to extract excerpts for event {event.id}: {type(e).__name__}: {str(e)}")
+                logger.warning(
+                    f"Failed to extract excerpts for event {event.id}: {type(e).__name__}: {e!s}"
+                )
                 continue
 
     return processed
@@ -561,7 +567,9 @@ def extract_conflict_excerpts(db: Session, max_events: int = 15) -> int:
         db.query(Event)
         .filter(Event.has_conflict == True)  # Must have conflict flag
         .filter(Event.conflict_explanation_json != None)  # Has perspectives
-        .filter(Event.importance_score >= 60)  # Only high-importance events (OPTIMIZATION: save 70% LLM costs)
+        .filter(
+            Event.importance_score >= 60
+        )  # Only high-importance events (OPTIMIZATION: save 70% LLM costs)
         .order_by(Event.importance_score.desc())  # Highest importance first
         .limit(max_events)
         .all()
@@ -575,7 +583,9 @@ def extract_conflict_excerpts(db: Session, max_events: int = 15) -> int:
             try:
                 # Check if already has excerpts
                 explanation = json.loads(event.conflict_explanation_json)
-                if any(p.get("representative_excerpts") for p in explanation.get("perspectives", [])):
+                if any(
+                    p.get("representative_excerpts") for p in explanation.get("perspectives", [])
+                ):
                     continue  # Already has excerpts
 
                 # Get articles
@@ -591,13 +601,13 @@ def extract_conflict_excerpts(db: Session, max_events: int = 15) -> int:
                 if has_political_diversity(articles):
                     perspectives, articles_by_perspective = group_by_political_bias(articles)
                 else:
-                    perspectives, articles_by_perspective = identify_narrative_perspectives(articles, embeddings)
+                    perspectives, articles_by_perspective = identify_narrative_perspectives(
+                        articles, embeddings
+                    )
 
                 # Generate with forced excerpt extraction
                 updated_explanation = generate_conflict_explanation(
-                    perspectives,
-                    articles_by_perspective,
-                    force_excerpt_extraction=True
+                    perspectives, articles_by_perspective, force_excerpt_extraction=True
                 )
 
                 event.conflict_explanation_json = json.dumps(asdict(updated_explanation))
@@ -605,12 +615,16 @@ def extract_conflict_excerpts(db: Session, max_events: int = 15) -> int:
                 processed += 1
                 mem_ctx.mark_processed()
 
-                logger.info(f"Extracted excerpts for conflict event {event.id}: {event.summary[:60]}")
+                logger.info(
+                    f"Extracted excerpts for conflict event {event.id}: {event.summary[:60]}"
+                )
 
             except Exception as e:
-                logger.warning(f"Failed to extract excerpts for conflict event {event.id}: {type(e).__name__}: {str(e)}")
+                logger.warning(
+                    f"Failed to extract excerpts for conflict event {event.id}: {type(e).__name__}: {e!s}"
+                )
             continue
-    
+
     return processed
 
 
@@ -645,7 +659,9 @@ def reevaluate_event_conflicts(db: Session, hours: int = 48) -> int:
     status_changes = 0
 
     # OPTIMIZATION: Use memory-safe processing context
-    with memory_safe_processing(db, cleanup_interval=2, description="conflict re-evaluation") as mem_ctx:
+    with memory_safe_processing(
+        db, cleanup_interval=2, description="conflict re-evaluation"
+    ) as mem_ctx:
         for event in events:
             try:
                 old_coherence = event.coherence_score or 100
@@ -694,7 +710,7 @@ def reevaluate_event_conflicts(db: Session, hours: int = 48) -> int:
                 mem_ctx.mark_processed()
 
             except Exception as e:
-                logger.warning(f"Failed to reevaluate event {event.id}: {type(e).__name__}: {str(e)}")
+                logger.warning(f"Failed to reevaluate event {event.id}: {type(e).__name__}: {e!s}")
                 continue
 
     return status_changes
@@ -717,18 +733,21 @@ def run_ingestion_pipeline() -> None:
     # Check if we should use lightweight mode
     # Use lightweight by default for Render and localhost (to prevent clustering hangs)
     # Only use full pipeline in production with sufficient resources
-    use_lightweight = os.getenv("RENDER", "").lower() == "true" or os.getenv("USE_LIGHTWEIGHT_PIPELINE", "false").lower() == "true"
+    use_lightweight = (
+        os.getenv("RENDER", "").lower() == "true"
+        or os.getenv("USE_LIGHTWEIGHT_PIPELINE", "false").lower() == "true"
+    )
 
     if use_lightweight or not os.getenv("RENDER"):
         # Default to lightweight on localhost/development
         logger.info("Running lightweight pipeline (lightweight mode enabled)...")
         from app.workers.lightweight_scheduler import run_lightweight_ingestion_with_timeout
+
         result = run_lightweight_ingestion_with_timeout(timeout_seconds=120)
         logger.info(f"Lightweight pipeline completed: {result}")
         return
-    
+
     pipeline_start = time.time()
-    start_time = datetime.utcnow()
 
     # Determine if peak or off-peak
     current_interval = get_current_interval()
@@ -758,9 +777,7 @@ def run_ingestion_pipeline() -> None:
         logger.info("Step 2: Normalizing and storing articles")
         stored, duplicates = normalize_and_store(all_articles, db)
         step_duration = time.time() - step_start
-        dup_rate = (
-            (duplicates / (stored + duplicates) * 100) if (stored + duplicates) > 0 else 0
-        )
+        dup_rate = (duplicates / (stored + duplicates) * 100) if (stored + duplicates) > 0 else 0
         log_step_metrics("Normalize", step_duration, stored, f"{duplicates} dups ({dup_rate:.1f}%)")
 
         # Step 3: Cluster articles
@@ -819,7 +836,7 @@ def run_ingestion_pipeline() -> None:
         )
 
     except Exception as e:
-        error_msg = f"Pipeline failed: {type(e).__name__}: {str(e)}"
+        error_msg = f"Pipeline failed: {type(e).__name__}: {e!s}"
         logger.error(error_msg, exc_info=True)
         send_discord_alert(error_msg)
         raise
@@ -833,10 +850,10 @@ def run_cleanup_job() -> None:
     logger.info("Starting daily cleanup job")
     db = SessionLocal()
     try:
-        deleted = cleanup_old_articles(db)
-        logger.info(f"Cleanup job completed successfully")
+        cleanup_old_articles(db)
+        logger.info("Cleanup job completed successfully")
     except Exception as e:
-        logger.error(f"Cleanup job failed: {type(e).__name__}: {str(e)}", exc_info=True)
+        logger.error(f"Cleanup job failed: {type(e).__name__}: {e!s}", exc_info=True)
     finally:
         db.close()
 
@@ -844,25 +861,25 @@ def run_cleanup_job() -> None:
 def update_scheduler_interval(scheduler) -> None:
     """
     Update scheduler interval based on current time period.
-    
+
     This function is called periodically to adjust the ingestion interval
     when transitioning between peak and off-peak hours.
     """
     current_interval = get_current_interval()
-    
+
     # Get the current job
     job = scheduler.get_job("ingestion_pipeline")
     if job:
         # Check if interval needs updating
         current_trigger_minutes = job.trigger.interval.total_seconds() / 60
-        
+
         if current_trigger_minutes != current_interval:
             period = "PEAK" if current_interval == settings.ingestion_interval_peak else "OFF-PEAK"
             logger.info(
                 f"Switching to {period} mode: Updating interval from "
                 f"{int(current_trigger_minutes)} to {current_interval} minutes"
             )
-            
+
             # Reschedule with new interval
             scheduler.reschedule_job(
                 "ingestion_pipeline",
@@ -873,12 +890,18 @@ def update_scheduler_interval(scheduler) -> None:
 def main():
     """Main worker entry point"""
     print("Truth Layer Worker Starting...")
-    print("="*70)
-    
-    db_info = settings.database_url.split('@')[-1] if '@' in settings.database_url else settings.database_url
-    print(f"Configuration:")
+    print("=" * 70)
+
+    db_info = (
+        settings.database_url.split("@")[-1]
+        if "@" in settings.database_url
+        else settings.database_url
+    )
+    print("Configuration:")
     print(f"   Database: {db_info}")
-    print(f"   Peak interval: {settings.ingestion_interval_peak} minutes ({settings.peak_hours_start}:00-{settings.peak_hours_end}:00)")
+    print(
+        f"   Peak interval: {settings.ingestion_interval_peak} minutes ({settings.peak_hours_start}:00-{settings.peak_hours_end}:00)"
+    )
     print(f"   Off-peak interval: {settings.ingestion_interval_offpeak} minutes")
     print(f"   Parallel fetching: {'Enabled' if settings.enable_parallel_fetching else 'Disabled'}")
     print(f"   Clustering window: {settings.clustering_window_hours} hours")
@@ -900,7 +923,7 @@ def main():
         name="Ingestion Pipeline",
         replace_existing=True,
     )
-    
+
     # Add interval checker job - runs every 5 minutes to adjust schedule
     scheduler.add_job(
         update_scheduler_interval,
@@ -910,7 +933,7 @@ def main():
         name="Interval Updater",
         replace_existing=True,
     )
-    
+
     # Add daily cleanup job - runs at 3 AM
     scheduler.add_job(
         run_cleanup_job,
@@ -931,9 +954,9 @@ def main():
     period = "PEAK" if current_interval == settings.ingestion_interval_peak else "OFF-PEAK"
     print(f"Worker started in {period} mode")
     print(f"   Next ingestion in {current_interval} minutes")
-    print(f"   Daily cleanup scheduled for 3:00 AM")
-    print(f"   Interval will auto-adjust between peak/off-peak hours")
-    print(f"   Press Ctrl+C to exit.\n")
+    print("   Daily cleanup scheduled for 3:00 AM")
+    print("   Interval will auto-adjust between peak/off-peak hours")
+    print("   Press Ctrl+C to exit.\n")
 
     try:
         scheduler.start()

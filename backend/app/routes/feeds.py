@@ -2,13 +2,14 @@
 
 from datetime import datetime, timedelta
 
-from app.config import settings
-from app.db import get_db
-from app.models import Event
 from fastapi import APIRouter, Depends, Response
 from feedgen.feed import FeedGenerator
 from sqlalchemy import and_
 from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.db import get_db
+from app.models import Event
 
 router = APIRouter()
 

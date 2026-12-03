@@ -142,7 +142,7 @@ def rescore_all_events(commit=False):
         # If --commit flag is set, save to database
         if commit:
             print("\n" + "=" * 80)
-            print(" COMMITTING CHANGES TO DATABASE")
+            print("COMMITTING CHANGES TO DATABASE")
             print("=" * 80)
             print("NOTE: This will update the database order but NOT recalculate scores.")
             print("Events will be re-ranked by the API based on the new ranking.py logic.")

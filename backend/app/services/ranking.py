@@ -11,6 +11,7 @@ maintaining quality and genuinely important news visibility.
 
 import math
 from datetime import datetime
+
 from app.models import Event
 
 
@@ -117,7 +118,7 @@ def calculate_quality_score(event: Event) -> float:
     sources_component = min((event.unique_sources or 0) / 5.0, 1.0)
 
     # Average the two components
-    quality = (truth_component * 0.6 + sources_component * 0.4)
+    quality = truth_component * 0.6 + sources_component * 0.4
 
     return quality
 
@@ -137,7 +138,7 @@ def get_category_distribution(events: list) -> dict:
     """
     category_dist = {}
     for event in events[:10]:  # Look at top 10 events
-        cat = event.category or 'uncategorized'
+        cat = event.category or "uncategorized"
         category_dist[cat] = category_dist.get(cat, 0) + 1
     return category_dist
 
@@ -173,7 +174,9 @@ def calculate_story_momentum(event: Event) -> float:
     return 1.0
 
 
-def calculate_diversity_bonus(event: Event, top_events: list, position: int, category_dist: dict = None) -> float:
+def calculate_diversity_bonus(
+    event: Event, top_events: list, position: int, category_dist: dict = None
+) -> float:
     """
     PHASE 2: Enhanced diversity bonus for category rotation.
 
@@ -202,7 +205,7 @@ def calculate_diversity_bonus(event: Event, top_events: list, position: int, cat
         if category_dist is None:
             category_dist = {}
 
-        event_category = event.category or 'uncategorized'
+        event_category = event.category or "uncategorized"
         count_in_top = category_dist.get(event_category, 0)
 
         if count_in_top == 0:
@@ -230,7 +233,7 @@ def calculate_balanced_ranking_score(
     position: int = 0,
     top_events: list = None,
     category_dist: dict = None,
-    confidence_tier: str = 'all'
+    confidence_tier: str = "all",
 ) -> float:
     """
     Calculate final ranking score with multi-phase improvements (PHASES 1, 2, 3).
@@ -277,16 +280,16 @@ def calculate_balanced_ranking_score(
 
     # PHASE 3: Get weights based on confidence tier
     tier_weights = {
-        'confirmed': {'importance': 0.20, 'quality': 0.20, 'recency': 0.60},
-        'developing': {'importance': 0.15, 'quality': 0.15, 'recency': 0.70},
-        'conflicts': {'importance': 0.25, 'quality': 0.20, 'recency': 0.55},
-        'all': {'importance': 0.15, 'quality': 0.20, 'recency': 0.65},
+        "confirmed": {"importance": 0.20, "quality": 0.20, "recency": 0.60},
+        "developing": {"importance": 0.15, "quality": 0.15, "recency": 0.70},
+        "conflicts": {"importance": 0.25, "quality": 0.20, "recency": 0.55},
+        "all": {"importance": 0.15, "quality": 0.20, "recency": 0.65},
     }
 
-    weights = tier_weights.get(confidence_tier, tier_weights['all'])
-    importance_weight = weights['importance']
-    quality_weight = weights['quality']
-    recency_weight = weights['recency']
+    weights = tier_weights.get(confidence_tier, tier_weights["all"])
+    importance_weight = weights["importance"]
+    quality_weight = weights["quality"]
+    recency_weight = weights["recency"]
 
     # Calculate components
     aged_importance = calculate_aged_importance(event)  # PHASE 1: Exponential decay
@@ -297,9 +300,9 @@ def calculate_balanced_ranking_score(
 
     # Combine with weights
     balanced_score = (
-        importance_weight * importance_normalized +
-        quality_weight * quality +
-        recency_weight * recency
+        importance_weight * importance_normalized
+        + quality_weight * quality
+        + recency_weight * recency
     )
 
     # PHASE 2: Apply story momentum (developing vs stale)
@@ -313,7 +316,7 @@ def calculate_balanced_ranking_score(
     return final_score
 
 
-def rank_events(events: list, confidence_tier: str = 'all') -> list:
+def rank_events(events: list, confidence_tier: str = "all") -> list:
     """
     Rank events using the comprehensive multi-phase ranking system (PHASES 1, 2, 3).
 
@@ -337,10 +340,7 @@ def rank_events(events: list, confidence_tier: str = 'all') -> list:
     # First pass: score without category distribution
     scored_events = []
     for event in events:
-        score = calculate_balanced_ranking_score(
-            event,
-            confidence_tier=confidence_tier
-        )
+        score = calculate_balanced_ranking_score(event, confidence_tier=confidence_tier)
         scored_events.append((event, score))
 
     # Sort by score
@@ -358,7 +358,7 @@ def rank_events(events: list, confidence_tier: str = 'all') -> list:
             position=position,
             top_events=top_events,
             category_dist=category_dist,
-            confidence_tier=confidence_tier
+            confidence_tier=confidence_tier,
         )
         final_scored.append((event, final_score))
 

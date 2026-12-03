@@ -1,7 +1,7 @@
 """Reddit JSON fetcher"""
 
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 
 import requests
 from loguru import logger
@@ -9,7 +9,7 @@ from loguru import logger
 SUBREDDITS = ["worldnews", "news"]
 
 
-def fetch_reddit_articles() -> List[Dict[str, Any]]:
+def fetch_reddit_articles() -> list[dict[str, Any]]:
     """
     Fetch top posts from Reddit subreddits via JSON endpoint.
 
@@ -48,9 +48,8 @@ def fetch_reddit_articles() -> List[Dict[str, Any]]:
                         from urllib.parse import urlparse
 
                         source = urlparse(post_url).netloc
-                        if source.startswith("www."):
-                            source = source[4:]
-                    except:
+                        source = source.removeprefix("www.")
+                    except Exception:
                         source = "reddit"
 
                     # Convert Unix timestamp

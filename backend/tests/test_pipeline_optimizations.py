@@ -50,10 +50,19 @@ from app.services.pipeline_monitoring import (
     get_memory_usage_mb,
 )
 
-
 # ============================================================================
 # Test Incremental Clustering
 # ============================================================================
+
+
+# Process-pool workers can only run functions they can import, so these live at module level.
+def _square(x):
+    return x**2
+
+
+def _identity(x):
+    return x
+
 
 class TestClusterAnchorManager:
     """Test cluster anchor management"""
@@ -132,9 +141,7 @@ class TestIncrementalClustering:
 
     def test_compute_cluster_anchor(self):
         """Test computing cluster anchor (medoid)"""
-        articles = [
-            Mock(id=i) for i in range(5)
-        ]
+        articles = [Mock(id=i) for i in range(5)]
         embeddings = np.random.randn(5, 384).astype(np.float32)
 
         anchor = compute_cluster_anchor(None, event_id=1, articles=articles, embeddings=embeddings)
@@ -156,6 +163,7 @@ class TestIncrementalClustering:
 # ============================================================================
 # Test Lazy Entity Extraction
 # ============================================================================
+
 
 class TestLazyEntityExtractor:
     """Test lazy entity extraction"""
@@ -187,7 +195,7 @@ class TestLazyEntityExtractor:
         stats = extractor.get_cache_stats()
         assert stats["cache_hits"] == 10
         assert stats["cache_misses"] == 5
-        assert stats["hit_rate_percent"] == 66.67  # Approximately
+        assert stats["hit_rate_percent"] == pytest.approx(66.67, abs=0.01)
 
     def test_entity_overlap_calculation(self):
         """Test entity overlap computation"""
@@ -207,6 +215,7 @@ class TestLazyEntityExtractor:
 # ============================================================================
 # Test Event Archival
 # ============================================================================
+
 
 class TestEventTierManager:
     """Test event tier management"""
@@ -302,6 +311,7 @@ class TestEventTierManager:
 # Test Process Pooling
 # ============================================================================
 
+
 class TestPipelineProcessPool:
     """Test process pool functionality"""
 
@@ -323,21 +333,15 @@ class TestPipelineProcessPool:
 
     def test_pool_map_simple(self):
         """Test pool map operation"""
-        def square(x):
-            return x ** 2
-
         with PipelineProcessPool() as pool:
-            results = pool.map(square, [1, 2, 3, 4])
+            results = pool.map(_square, [1, 2, 3, 4])
 
         assert results == [1, 4, 9, 16]
 
     def test_pool_stats(self):
         """Test pool statistics"""
-        def dummy(x):
-            return x
-
         with PipelineProcessPool() as pool:
-            pool.map(dummy, [1, 2, 3])
+            pool.map(_identity, [1, 2, 3])
             stats = pool.get_stats()
 
         assert stats["tasks_submitted"] == 3
@@ -371,6 +375,7 @@ class TestProcessPoolRegistry:
 # ============================================================================
 # Test Pipeline Monitoring
 # ============================================================================
+
 
 class TestPipelineMonitor:
     """Test pipeline monitoring"""
@@ -432,6 +437,7 @@ class TestPipelineMonitor:
 # Integration Tests
 # ============================================================================
 
+
 class TestPipelineOptimizationsIntegration:
     """Integration tests for pipeline optimizations"""
 
@@ -442,7 +448,7 @@ class TestPipelineOptimizationsIntegration:
         # Add initial anchors
         for i in range(3):
             embedding = np.random.randn(384).astype(np.float32)
-            manager.add_anchor(event_id=i+1, embedding=embedding, article_count=10)
+            manager.add_anchor(event_id=i + 1, embedding=embedding, article_count=10)
 
         assert len(manager.anchors) == 3
 
@@ -521,6 +527,7 @@ class TestPipelineOptimizationsIntegration:
 # Performance Benchmarks
 # ============================================================================
 
+
 class TestPipelineOptimizationsPerformance:
     """Performance tests for pipeline optimizations"""
 
@@ -553,7 +560,7 @@ class TestPipelineOptimizationsPerformance:
             extractor.extract_entities(text, cache_key=i % 100)
 
         stats = extractor.get_cache_stats()
-        assert stats["hit_rate_percent"] > 90  # Should have high hit rate
+        assert stats["hit_rate_percent"] >= 90  # 100 distinct keys over 1,000 calls: 900 hits
 
     @pytest.mark.slow
     def test_memory_efficiency_streaming(self):

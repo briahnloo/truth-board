@@ -168,4 +168,3 @@ def test_extract_domain():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
-

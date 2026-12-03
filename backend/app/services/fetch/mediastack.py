@@ -1,7 +1,7 @@
 """Mediastack API fetcher (optional with API key)"""
 
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 from urllib.parse import urlparse
 
 import requests
@@ -10,7 +10,7 @@ from loguru import logger
 from app.config import settings
 
 
-def fetch_mediastack_articles() -> List[Dict[str, Any]]:
+def fetch_mediastack_articles() -> list[dict[str, Any]]:
     """
     Fetch articles from Mediastack API (requires API key).
 
@@ -46,16 +46,15 @@ def fetch_mediastack_articles() -> List[Dict[str, Any]]:
                 # Try to get domain from URL
                 try:
                     source = urlparse(article.get("url", "")).netloc
-                    if source.startswith("www."):
-                        source = source[4:]
-                except:
+                    source = source.removeprefix("www.")
+                except Exception:
                     source = source_name.lower().replace(" ", "")
 
                 # Parse timestamp
                 published_at = article.get("published_at", "")
                 try:
                     timestamp = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
-                except:
+                except Exception:
                     timestamp = datetime.utcnow()
 
                 articles.append(

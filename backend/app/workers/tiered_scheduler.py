@@ -16,9 +16,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Tuple
 
 import requests
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from loguru import logger
 
 from app.config import settings
@@ -28,23 +30,18 @@ from app.models import Article, Event
 from app.services.cluster import cluster_articles
 from app.services.fact_check import FactChecker
 from app.services.normalize import normalize_and_store
-from app.services.score import score_recent_events
-from apscheduler.schedulers.blocking import BlockingScheduler
-from apscheduler.triggers.cron import CronTrigger
-from apscheduler.triggers.interval import IntervalTrigger
-from sqlalchemy.orm import Session
 
 # Source importance ranking for fetching
 SOURCE_PRIORITY = {
-    "GDELT": 1,      # Highest - real-time, breaking news
-    "NewsAPI": 2,    # High - structured news data
-    "RSS": 2,        # High - diverse sources
-    "Reddit": 3,     # Medium - public sentiment
-    "Mediastack": 3, # Medium - aggregator
-    "NGO/Gov": 4,    # Lower - slower updates
+    "GDELT": 1,  # Highest - real-time, breaking news
+    "NewsAPI": 2,  # High - structured news data
+    "RSS": 2,  # High - diverse sources
+    "Reddit": 3,  # Medium - public sentiment
+    "Mediastack": 3,  # Medium - aggregator
+    "NGO/Gov": 4,  # Lower - slower updates
 }
 
-pipeline_metrics: Dict = {
+pipeline_metrics: dict = {
     "tier1_runs": 0,
     "tier2_runs": 0,
     "tier3_runs": 0,
@@ -76,9 +73,7 @@ def send_alert(message: str):
         return
     try:
         requests.post(
-            settings.discord_webhook_url,
-            json={"content": f"Truth Layer: {message}"},
-            timeout=5
+            settings.discord_webhook_url, json={"content": f"Truth Layer: {message}"}, timeout=5
         )
     except Exception as e:
         logger.debug(f"Alert send failed: {e}")
@@ -88,7 +83,8 @@ def send_alert(message: str):
 # TIER 1: Fast fetch (GDELT only, high velocity)
 # ============================================================================
 
-def run_tier1_fast_fetch() -> Tuple[int, int]:
+
+def run_tier1_fast_fetch() -> tuple[int, int]:
     """
     TIER 1: Fetch from GDELT only (highest velocity breaking news).
 
@@ -106,7 +102,9 @@ def run_tier1_fast_fetch() -> Tuple[int, int]:
 
     try:
         # Use short window - only last 10 minutes of articles
-        window = settings.tier1_interval_peak if is_peak_hours() else settings.tier1_interval_offpeak
+        window = (
+            settings.tier1_interval_peak if is_peak_hours() else settings.tier1_interval_offpeak
+        )
 
         articles = fetch_gdelt_articles(minutes=window)
         logger.debug(f"GDELT fetched {len(articles)} articles")
@@ -121,8 +119,8 @@ def run_tier1_fast_fetch() -> Tuple[int, int]:
             return 0, 0
 
     except Exception as e:
-        logger.error(f"TIER 1 failed: {type(e).__name__}: {str(e)}")
-        send_alert(f"TIER 1 (GDELT) failed: {str(e)}")
+        logger.error(f"TIER 1 failed: {type(e).__name__}: {e!s}")
+        send_alert(f"TIER 1 (GDELT) failed: {e!s}")
         return 0, 0
     finally:
         db.close()
@@ -132,7 +130,8 @@ def run_tier1_fast_fetch() -> Tuple[int, int]:
 # TIER 2: Standard fetch (NewsAPI, RSS, Reddit)
 # ============================================================================
 
-def fetch_tier2_source(source_name: str, fetcher) -> Tuple[str, List[Dict], Optional[Exception]]:
+
+def fetch_tier2_source(source_name: str, fetcher) -> tuple[str, list[dict], Exception | None]:
     """Fetch from a single TIER 2 source with retry logic"""
     config = get_retry_config_for_source(source_name)
     try:
@@ -147,7 +146,7 @@ def fetch_tier2_source(source_name: str, fetcher) -> Tuple[str, List[Dict], Opti
         return source_name, [], e
 
 
-def run_tier2_standard_fetch() -> Tuple[int, int]:
+def run_tier2_standard_fetch() -> tuple[int, int]:
     """
     TIER 2: Fetch from main news sources (NewsAPI, RSS, Reddit).
 
@@ -159,8 +158,8 @@ def run_tier2_standard_fetch() -> Tuple[int, int]:
     Returns: (articles_fetched, articles_stored)
     """
     from app.services.fetch.newsapi import fetch_newsapi_articles
-    from app.services.fetch.rss import fetch_rss_articles
     from app.services.fetch.reddit import fetch_reddit_articles
+    from app.services.fetch.rss import fetch_rss_articles
 
     start = time.time()
     db = SessionLocal()
@@ -185,7 +184,7 @@ def run_tier2_standard_fetch() -> Tuple[int, int]:
                 try:
                     source_name, articles, error = future.result(timeout=30)
                     all_articles.extend(articles)
-                    status = "" if not error else ""
+                    status = "ok" if not error else "error"
                     logger.debug(f"  {status} {source_name}: {len(articles)} articles")
                 except Exception as e:
                     logger.warning(f"Tier 2 result error: {type(e).__name__}")
@@ -194,10 +193,7 @@ def run_tier2_standard_fetch() -> Tuple[int, int]:
             stored, dups = normalize_and_store(all_articles, db)
             events = cluster_articles(db)  # Light clustering
 
-            log_tier_metrics(
-                2, time.time() - start, stored,
-                f"({events} events, {dups} dups)"
-            )
+            log_tier_metrics(2, time.time() - start, stored, f"({events} events, {dups} dups)")
             pipeline_metrics["tier2_runs"] += 1
             return len(all_articles), stored
         else:
@@ -205,8 +201,8 @@ def run_tier2_standard_fetch() -> Tuple[int, int]:
             return 0, 0
 
     except Exception as e:
-        logger.error(f"TIER 2 failed: {type(e).__name__}: {str(e)}")
-        send_alert(f"TIER 2 (standard fetch) failed: {str(e)}")
+        logger.error(f"TIER 2 failed: {type(e).__name__}: {e!s}")
+        send_alert(f"TIER 2 (standard fetch) failed: {e!s}")
         return 0, 0
     finally:
         db.close()
@@ -216,7 +212,8 @@ def run_tier2_standard_fetch() -> Tuple[int, int]:
 # TIER 3: Analysis (embeddings, conflict analysis)
 # ============================================================================
 
-def run_tier3_analysis() -> Tuple[int, int, int]:
+
+def run_tier3_analysis() -> tuple[int, int, int]:
     """
     TIER 3: Embedding-based analysis and conflict detection.
 
@@ -295,7 +292,9 @@ def run_tier3_analysis() -> Tuple[int, int, int]:
         for event in developing:
             try:
                 explanation = json.loads(event.conflict_explanation_json)
-                if any(p.get("representative_excerpts") for p in explanation.get("perspectives", [])):
+                if any(
+                    p.get("representative_excerpts") for p in explanation.get("perspectives", [])
+                ):
                     continue
 
                 articles = db.query(Article).filter(Article.cluster_id == event.id).all()
@@ -313,9 +312,7 @@ def run_tier3_analysis() -> Tuple[int, int, int]:
                     )
 
                 updated = generate_conflict_explanation(
-                    perspectives,
-                    articles_by_perspective,
-                    force_excerpt_extraction=True
+                    perspectives, articles_by_perspective, force_excerpt_extraction=True
                 )
 
                 event.conflict_explanation_json = json.dumps(asdict(updated))
@@ -339,7 +336,9 @@ def run_tier3_analysis() -> Tuple[int, int, int]:
         for event in conflicts:
             try:
                 explanation = json.loads(event.conflict_explanation_json)
-                if any(p.get("representative_excerpts") for p in explanation.get("perspectives", [])):
+                if any(
+                    p.get("representative_excerpts") for p in explanation.get("perspectives", [])
+                ):
                     continue
 
                 articles = db.query(Article).filter(Article.cluster_id == event.id).all()
@@ -357,9 +356,7 @@ def run_tier3_analysis() -> Tuple[int, int, int]:
                     )
 
                 updated = generate_conflict_explanation(
-                    perspectives,
-                    articles_by_perspective,
-                    force_excerpt_extraction=True
+                    perspectives, articles_by_perspective, force_excerpt_extraction=True
                 )
 
                 event.conflict_explanation_json = json.dumps(asdict(updated))
@@ -371,15 +368,17 @@ def run_tier3_analysis() -> Tuple[int, int, int]:
                 continue
 
         log_tier_metrics(
-            3, time.time() - start, stats["reevaluated"] + stats["developing"] + stats["conflict"],
-            f"(re-eval:{stats['reevaluated']} dev:{stats['developing']} conf:{stats['conflict']})"
+            3,
+            time.time() - start,
+            stats["reevaluated"] + stats["developing"] + stats["conflict"],
+            f"(re-eval:{stats['reevaluated']} dev:{stats['developing']} conf:{stats['conflict']})",
         )
         pipeline_metrics["tier3_runs"] += 1
         return stats["reevaluated"], stats["developing"], stats["conflict"]
 
     except Exception as e:
-        logger.error(f"TIER 3 failed: {type(e).__name__}: {str(e)}")
-        send_alert(f"TIER 3 (analysis) failed: {str(e)}")
+        logger.error(f"TIER 3 failed: {type(e).__name__}: {e!s}")
+        send_alert(f"TIER 3 (analysis) failed: {e!s}")
         return 0, 0, 0
     finally:
         db.close()
@@ -389,7 +388,8 @@ def run_tier3_analysis() -> Tuple[int, int, int]:
 # TIER 4: Deep analysis (fact-checking, importance)
 # ============================================================================
 
-def run_tier4_deep_analysis() -> Tuple[int, int]:
+
+def run_tier4_deep_analysis() -> tuple[int, int]:
     """
     TIER 4: Expensive operations (fact-checking, importance scoring).
 
@@ -429,6 +429,7 @@ def run_tier4_deep_analysis() -> Tuple[int, int]:
         with ThreadPoolExecutor(max_workers=settings.max_fact_check_workers) as executor:
             futures = {}
             for article in unchecked:
+
                 def check_article(art):
                     try:
                         config = RetryConfig(max_attempts=2, initial_delay=1.0, max_delay=10.0)
@@ -442,7 +443,7 @@ def run_tier4_deep_analysis() -> Tuple[int, int]:
                             operation_name=f"tier4_factcheck_{art.id}",
                         )
                         return art.id, status, flags
-                    except Exception as e:
+                    except Exception:
                         return art.id, "unverified", None
 
                 futures[executor.submit(check_article, article)] = article
@@ -455,9 +456,7 @@ def run_tier4_deep_analysis() -> Tuple[int, int]:
                     if article:
                         article.fact_check_status = status
                         if flags:
-                            article.fact_check_flags_json = json.dumps(
-                                [asdict(f) for f in flags]
-                            )
+                            article.fact_check_flags_json = json.dumps([asdict(f) for f in flags])
                             flagged += 1
                             if status == "false":
                                 send_alert(f"False claim detected: {article.title[:60]}")
@@ -467,16 +466,13 @@ def run_tier4_deep_analysis() -> Tuple[int, int]:
                 except Exception as e:
                     logger.debug(f"Fact-check result error: {type(e).__name__}")
 
-        log_tier_metrics(
-            4, time.time() - start, checked,
-            f"({flagged} flagged)"
-        )
+        log_tier_metrics(4, time.time() - start, checked, f"({flagged} flagged)")
         pipeline_metrics["tier4_runs"] += 1
         return checked, flagged
 
     except Exception as e:
-        logger.error(f"TIER 4 failed: {type(e).__name__}: {str(e)}")
-        send_alert(f"TIER 4 (deep analysis) failed: {str(e)}")
+        logger.error(f"TIER 4 failed: {type(e).__name__}: {e!s}")
+        send_alert(f"TIER 4 (deep analysis) failed: {e!s}")
         return 0, 0
     finally:
         db.close()
@@ -485,6 +481,7 @@ def run_tier4_deep_analysis() -> Tuple[int, int]:
 # ============================================================================
 # TIER 5: Maintenance (cleanup)
 # ============================================================================
+
 
 def run_tier5_cleanup():
     """
@@ -501,9 +498,7 @@ def run_tier5_cleanup():
     try:
         cutoff = datetime.utcnow() - timedelta(days=settings.article_retention_days)
         deleted = (
-            db.query(Article)
-            .filter(Article.ingested_at < cutoff)
-            .delete(synchronize_session=False)
+            db.query(Article).filter(Article.ingested_at < cutoff).delete(synchronize_session=False)
         )
         db.commit()
 
@@ -511,7 +506,7 @@ def run_tier5_cleanup():
         logger.info(f"TIER 5: Deleted {deleted} old articles")
 
     except Exception as e:
-        logger.error(f"TIER 5 failed: {type(e).__name__}: {str(e)}")
+        logger.error(f"TIER 5 failed: {type(e).__name__}: {e!s}")
     finally:
         db.close()
 
@@ -520,17 +515,22 @@ def run_tier5_cleanup():
 # Scheduler Setup
 # ============================================================================
 
+
 def main():
     """Start optimized tiered scheduler"""
     print("\nTruth Layer Tiered Scheduler Starting...")
     print("=" * 70)
-    print(f"Configuration:")
+    print("Configuration:")
     print(f"   Peak hours: {settings.peak_hours_start}:00-{settings.peak_hours_end}:00")
-    print(f"   TIER 1 (GDELT): {settings.tier1_interval_peak}min peak / {settings.tier1_interval_offpeak}min off-peak")
-    print(f"   TIER 2 (News): {settings.tier2_interval_peak}min peak / {settings.tier2_interval_offpeak}min off-peak")
+    print(
+        f"   TIER 1 (GDELT): {settings.tier1_interval_peak}min peak / {settings.tier1_interval_offpeak}min off-peak"
+    )
+    print(
+        f"   TIER 2 (News): {settings.tier2_interval_peak}min peak / {settings.tier2_interval_offpeak}min off-peak"
+    )
     print(f"   TIER 3 (Analysis): {settings.tier3_interval}min (all hours)")
     print(f"   TIER 4 (Deep): {settings.tier4_interval}min (all hours)")
-    print(f"   TIER 5 (Cleanup): Daily 3:00 AM\n")
+    print("   TIER 5 (Cleanup): Daily 3:00 AM\n")
 
     init_db()
     scheduler = BlockingScheduler()

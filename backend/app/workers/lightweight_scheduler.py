@@ -1,29 +1,23 @@
 """Lightweight scheduler optimized for Render free tier"""
 
-import json
 import time
-from datetime import datetime, timedelta
-from typing import Dict, List
 
-import requests
 from loguru import logger
 
 from app.config import settings
 from app.db import SessionLocal, init_db
 from app.models import Article, Event
-from app.services.cluster import cluster_articles
-from app.services.normalize import normalize_and_store
-from app.services.score import score_recent_events
+from app.services.fetch.gdelt import fetch_gdelt_articles
+from app.services.fetch.newsapi import fetch_newsapi_articles
+from app.services.fetch.ngos_usgs_who_nasa_ocha import fetch_all_ngo_gov
+from app.services.fetch.reddit import fetch_reddit_articles
 
 # Import only lightweight fetchers
 from app.services.fetch.rss import fetch_rss_articles
-from app.services.fetch.newsapi import fetch_newsapi_articles
-from app.services.fetch.gdelt import fetch_gdelt_articles
-from app.services.fetch.reddit import fetch_reddit_articles
-from app.services.fetch.ngos_usgs_who_nasa_ocha import fetch_all_ngo_gov
+from app.services.normalize import normalize_and_store
 
 
-def run_lightweight_ingestion() -> Dict:
+def run_lightweight_ingestion() -> dict:
     """
     Lightweight ingestion pipeline optimized for Render.
 
@@ -37,26 +31,26 @@ def run_lightweight_ingestion() -> Dict:
     This ensures data ingestion works independently without external API dependencies.
     """
     logger.info("Starting lightweight ingestion pipeline...")
-    
+
     start_time = time.time()
     stats = {
         "articles_fetched": 0,
         "articles_stored": 0,
         "events_created": 0,
         "events_scored": 0,
-        "errors": []
+        "errors": [],
     }
-    
+
     try:
         # Initialize database
         init_db()
         db = SessionLocal()
-        
+
         # Step 1: Fetch from lightweight sources only
         logger.info("Step 1: Fetching articles from lightweight sources...")
-        
+
         all_articles = []
-        
+
         # RSS feeds (lightweight)
         try:
             rss_articles = fetch_rss_articles()
@@ -64,8 +58,8 @@ def run_lightweight_ingestion() -> Dict:
             logger.info(f"RSS: {len(rss_articles)} articles")
         except Exception as e:
             logger.error(f"RSS failed: {e}")
-            stats["errors"].append(f"RSS: {str(e)}")
-        
+            stats["errors"].append(f"RSS: {e!s}")
+
         # NewsAPI (if key available)
         if settings.newsapi_key:
             try:
@@ -74,7 +68,7 @@ def run_lightweight_ingestion() -> Dict:
                 logger.info(f"NewsAPI: {len(newsapi_articles)} articles")
             except Exception as e:
                 logger.error(f"NewsAPI failed: {e}")
-                stats["errors"].append(f"NewsAPI: {str(e)}")
+                stats["errors"].append(f"NewsAPI: {e!s}")
 
         # GDELT (no API key needed, breaking news)
         try:
@@ -83,7 +77,7 @@ def run_lightweight_ingestion() -> Dict:
             logger.info(f"GDELT: {len(gdelt_articles)} articles")
         except Exception as e:
             logger.error(f"GDELT failed: {e}")
-            stats["errors"].append(f"GDELT: {str(e)}")
+            stats["errors"].append(f"GDELT: {e!s}")
 
         # Reddit (no API key needed)
         try:
@@ -92,7 +86,7 @@ def run_lightweight_ingestion() -> Dict:
             logger.info(f"Reddit: {len(reddit_articles)} articles")
         except Exception as e:
             logger.error(f"Reddit failed: {e}")
-            stats["errors"].append(f"Reddit: {str(e)}")
+            stats["errors"].append(f"Reddit: {e!s}")
 
         # NGO/Government sources (USGS earthquakes, WHO, UN OCHA, ReliefWeb - no keys needed)
         try:
@@ -101,14 +95,14 @@ def run_lightweight_ingestion() -> Dict:
             logger.info(f"NGO/Gov sources: {len(ngo_articles)} articles")
         except Exception as e:
             logger.error(f"NGO/Gov failed: {e}")
-            stats["errors"].append(f"NGO/Gov: {str(e)}")
+            stats["errors"].append(f"NGO/Gov: {e!s}")
 
         stats["articles_fetched"] = len(all_articles)
-        
+
         if not all_articles:
             logger.warning("No articles fetched, skipping processing")
             return stats
-        
+
         # Step 2: Normalize and store (lightweight)
         logger.info("Step 2: Normalizing and storing articles...")
         try:
@@ -117,9 +111,9 @@ def run_lightweight_ingestion() -> Dict:
             logger.info(f"Stored {stored_count} articles")
         except Exception as e:
             logger.error(f"Normalization failed: {e}")
-            stats["errors"].append(f"Normalization: {str(e)}")
+            stats["errors"].append(f"Normalization: {e!s}")
             return stats
-        
+
         # Step 3: Create events from articles (lightweight - no clustering)
         # In lightweight mode, create one event per article for search functionality
         # This enables search while avoiding expensive DBSCAN clustering
@@ -164,7 +158,7 @@ def run_lightweight_ingestion() -> Dict:
             logger.info(f"Created {events_created} events from recent articles")
         except Exception as e:
             db.rollback()
-            logger.error(f" Event creation failed: {e}")
+            logger.error(f"Event creation failed: {e}")
             # Don't fail the whole pipeline, continue without events
             stats["events_created"] = 0
 
@@ -173,23 +167,25 @@ def run_lightweight_ingestion() -> Dict:
         stats["events_scored"] = 0
 
         db.close()
-        
+
         # Calculate timing
         elapsed = time.time() - start_time
         stats["duration_seconds"] = round(elapsed, 2)
-        
+
         logger.info(f"Lightweight ingestion completed in {elapsed:.1f}s")
-        logger.info(f"Stats: {stats['articles_fetched']} fetched, {stats['articles_stored']} stored, {stats['events_created']} events, {stats['events_scored']} scored")
-        
+        logger.info(
+            f"Stats: {stats['articles_fetched']} fetched, {stats['articles_stored']} stored, {stats['events_created']} events, {stats['events_scored']} scored"
+        )
+
         return stats
-        
+
     except Exception as e:
         logger.error(f"Lightweight ingestion failed: {e}")
-        stats["errors"].append(f"Pipeline: {str(e)}")
+        stats["errors"].append(f"Pipeline: {e!s}")
         return stats
 
 
-def run_lightweight_ingestion_with_timeout(timeout_seconds: int = 25) -> Dict:
+def run_lightweight_ingestion_with_timeout(timeout_seconds: int = 25) -> dict:
     """
     Run lightweight ingestion with timeout protection.
 
@@ -203,9 +199,9 @@ def run_lightweight_ingestion_with_timeout(timeout_seconds: int = 25) -> Dict:
 
     def run_with_exception_handling():
         try:
-            result_container['result'] = run_lightweight_ingestion()
+            result_container["result"] = run_lightweight_ingestion()
         except Exception as e:
-            exception_container['exception'] = e
+            exception_container["exception"] = e
 
     # Run ingestion in a thread with timeout monitoring
     thread = threading.Thread(target=run_with_exception_handling, daemon=True)
@@ -221,7 +217,7 @@ def run_lightweight_ingestion_with_timeout(timeout_seconds: int = 25) -> Dict:
             "events_created": 0,
             "events_scored": 0,
             "errors": [f"Timeout after {timeout_seconds} seconds"],
-            "duration_seconds": timeout_seconds
+            "duration_seconds": timeout_seconds,
         }
 
     # Check for exceptions
@@ -232,16 +228,19 @@ def run_lightweight_ingestion_with_timeout(timeout_seconds: int = 25) -> Dict:
             "articles_stored": 0,
             "events_created": 0,
             "events_scored": 0,
-            "errors": [str(exception_container['exception'])],
-            "duration_seconds": timeout_seconds
+            "errors": [str(exception_container["exception"])],
+            "duration_seconds": timeout_seconds,
         }
 
     # Return successful result
-    return result_container.get('result', {
-        "articles_fetched": 0,
-        "articles_stored": 0,
-        "events_created": 0,
-        "events_scored": 0,
-        "errors": ["Unknown error"],
-        "duration_seconds": timeout_seconds
-    })
+    return result_container.get(
+        "result",
+        {
+            "articles_fetched": 0,
+            "articles_stored": 0,
+            "events_created": 0,
+            "events_scored": 0,
+            "errors": ["Unknown error"],
+            "duration_seconds": timeout_seconds,
+        },
+    )

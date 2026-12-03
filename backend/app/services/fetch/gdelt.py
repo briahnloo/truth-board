@@ -1,14 +1,14 @@
 """GDELT data fetcher"""
 
 from datetime import datetime, timedelta
-from typing import Any, Dict, List
+from typing import Any
 from urllib.parse import quote
 
 import requests
 from loguru import logger
 
 
-def fetch_gdelt_articles(minutes: int = 15) -> List[Dict[str, Any]]:
+def fetch_gdelt_articles(minutes: int = 15) -> list[dict[str, Any]]:
     """
     Fetch recent articles from GDELT 2.0 Doc API.
 
@@ -60,7 +60,7 @@ def fetch_gdelt_articles(minutes: int = 15) -> List[Dict[str, Any]]:
                     from urllib.parse import urlparse
 
                     domain = urlparse(article.get("url", "")).netloc
-                except:
+                except Exception:
                     domain = "unknown"
 
                 articles.append(
@@ -68,11 +68,11 @@ def fetch_gdelt_articles(minutes: int = 15) -> List[Dict[str, Any]]:
                         "title": article.get("title", "").strip(),
                         "url": article.get("url", ""),
                         "source": domain,
-                        "timestamp": datetime.strptime(
-                            article.get("seendate", ""), "%Y%m%dT%H%M%SZ"
-                        )
-                        if "seendate" in article
-                        else now,
+                        "timestamp": (
+                            datetime.strptime(article.get("seendate", ""), "%Y%m%dT%H%M%SZ")
+                            if "seendate" in article
+                            else now
+                        ),
                         "summary": article.get("socialimage", ""),  # GDELT doesn't provide summary
                     }
                 )

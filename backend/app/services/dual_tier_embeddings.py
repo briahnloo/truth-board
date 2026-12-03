@@ -11,16 +11,17 @@ Memory savings:
 - For 5000+ old articles: 200-300MB saved
 """
 
-import numpy as np
-from typing import Tuple, List, Optional, Dict
-from datetime import datetime, timedelta
-from loguru import logger
 from dataclasses import dataclass
+from datetime import datetime
+
+import numpy as np
+from loguru import logger
 
 
 @dataclass
 class EmbeddingTier:
     """Embedding tier specification"""
+
     name: str
     model_name: str
     dimension: int
@@ -32,14 +33,14 @@ TIER_1 = EmbeddingTier(
     name="tier_1_large",
     model_name="sentence-transformers/all-MiniLM-L6-v2",
     dimension=384,
-    description="Large model for breaking news, conflicts, recent articles"
+    description="Large model for breaking news, conflicts, recent articles",
 )
 
 TIER_2 = EmbeddingTier(
     name="tier_2_small",
     model_name="sentence-transformers/all-MiniLM-L12-v2",
     dimension=128,
-    description="Small model for regular articles, older content"
+    description="Small model for regular articles, older content",
 )
 
 # Tier assignment rules
@@ -80,7 +81,7 @@ class DualTierEmbeddingManager:
         article_age_hours: float,
         is_breaking: bool = False,
         has_conflict: bool = False,
-        importance_score: float = 0.0
+        importance_score: float = 0.0,
     ) -> EmbeddingTier:
         """
         Determine which tier to use for an article.
@@ -112,8 +113,8 @@ class DualTierEmbeddingManager:
         is_breaking: bool = False,
         has_conflict: bool = False,
         importance_score: float = 0.0,
-        batch_size: int = 32
-    ) -> Tuple[np.ndarray, str]:
+        batch_size: int = 32,
+    ) -> tuple[np.ndarray, str]:
         """
         Encode single article to appropriate tier.
 
@@ -128,12 +129,7 @@ class DualTierEmbeddingManager:
         Returns:
             Tuple of (embedding, tier_name)
         """
-        tier = self.determine_tier(
-            article_age_hours,
-            is_breaking,
-            has_conflict,
-            importance_score
-        )
+        tier = self.determine_tier(article_age_hours, is_breaking, has_conflict, importance_score)
 
         if tier == TIER_1:
             embedding = self.tier1_model.encode([text], batch_size=batch_size)[0]
@@ -144,13 +140,13 @@ class DualTierEmbeddingManager:
 
     def encode_batch(
         self,
-        texts: List[str],
-        article_ages: List[float],
-        breaking_flags: Optional[List[bool]] = None,
-        conflict_flags: Optional[List[bool]] = None,
-        importance_scores: Optional[List[float]] = None,
-        batch_size: int = 32
-    ) -> Tuple[List[np.ndarray], List[str]]:
+        texts: list[str],
+        article_ages: list[float],
+        breaking_flags: list[bool] | None = None,
+        conflict_flags: list[bool] | None = None,
+        importance_scores: list[float] | None = None,
+        batch_size: int = 32,
+    ) -> tuple[list[np.ndarray], list[str]]:
         """
         Encode batch of articles, splitting by tier.
 
@@ -192,9 +188,7 @@ class DualTierEmbeddingManager:
         if tier1_indices:
             tier1_texts = [texts[i] for i in tier1_indices]
             tier1_embeddings = self.tier1_model.encode(
-                tier1_texts,
-                batch_size=batch_size,
-                convert_to_numpy=True
+                tier1_texts, batch_size=batch_size, convert_to_numpy=True
             ).astype(np.float16)
 
             for idx, emb_idx in enumerate(tier1_indices):
@@ -205,9 +199,7 @@ class DualTierEmbeddingManager:
         if tier2_indices:
             tier2_texts = [texts[i] for i in tier2_indices]
             tier2_embeddings = self.tier2_model.encode(
-                tier2_texts,
-                batch_size=batch_size,
-                convert_to_numpy=True
+                tier2_texts, batch_size=batch_size, convert_to_numpy=True
             ).astype(np.float16)
 
             for idx, emb_idx in enumerate(tier2_indices):
@@ -221,7 +213,7 @@ class DualTierEmbeddingManager:
         embedding1: np.ndarray,
         embedding1_tier: str,
         embedding2: np.ndarray,
-        embedding2_tier: str
+        embedding2_tier: str,
     ) -> float:
         """
         Calculate similarity between embeddings from different tiers.
@@ -266,7 +258,7 @@ class DualTierEmbeddingManager:
         similarity = float(cosine_similarity(emb1, emb2)[0, 0])
         return similarity
 
-    def get_memory_usage_estimate(self) -> Dict[str, float]:
+    def get_memory_usage_estimate(self) -> dict[str, float]:
         """
         Estimate memory usage for dual-tier system vs single-tier.
 

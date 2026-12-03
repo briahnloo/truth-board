@@ -12,10 +12,9 @@ Key optimizations:
 This module provides lazy entity extraction with caching.
 """
 
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Tuple, Set
 from collections import OrderedDict
+from dataclasses import dataclass, field
+from datetime import datetime
 
 import spacy
 from loguru import logger
@@ -26,6 +25,7 @@ from app.models import Article
 @dataclass
 class ExtractedEntity:
     """Represents an extracted entity"""
+
     text: str
     entity_type: str  # PERSON, ORG, GPE, etc.
     count: int = 1  # How many times it appears
@@ -34,9 +34,10 @@ class ExtractedEntity:
 @dataclass
 class EntityCache:
     """Cache for recently extracted entities"""
+
     text_id: int
     text: str
-    entities: List[ExtractedEntity]
+    entities: list[ExtractedEntity]
     extracted_at: datetime
     last_accessed: datetime = field(default_factory=datetime.utcnow)
 
@@ -49,7 +50,7 @@ class EntityCache:
 class LazyEntityExtractor:
     """Extracts entities on-demand with intelligent caching"""
 
-    def __init__(self, nlp_model: Optional[spacy.Language] = None, cache_size: int = 1000):
+    def __init__(self, nlp_model: spacy.Language | None = None, cache_size: int = 1000):
         """
         Initialize lazy entity extractor.
 
@@ -58,7 +59,7 @@ class LazyEntityExtractor:
             cache_size: Maximum cached extractions
         """
         self.nlp = nlp_model
-        self.cache: Dict[int, EntityCache] = OrderedDict()
+        self.cache: dict[int, EntityCache] = OrderedDict()
         self.cache_size = cache_size
         self.cache_hits = 0
         self.cache_misses = 0
@@ -77,9 +78,9 @@ class LazyEntityExtractor:
     def extract_entities(
         self,
         text: str,
-        cache_key: Optional[int] = None,
-        entity_types: Optional[Set[str]] = None,
-    ) -> List[ExtractedEntity]:
+        cache_key: int | None = None,
+        entity_types: set[str] | None = None,
+    ) -> list[ExtractedEntity]:
         """
         Extract entities from text with caching.
 
@@ -119,14 +120,14 @@ class LazyEntityExtractor:
     def _extract_entities_spacy(
         self,
         text: str,
-        entity_types: Optional[Set[str]] = None,
-    ) -> List[ExtractedEntity]:
+        entity_types: set[str] | None = None,
+    ) -> list[ExtractedEntity]:
         """Extract entities using spaCy"""
         try:
             doc = self.nlp(text[:5000])  # Limit to first 5000 chars
 
             # Count entity occurrences
-            entity_counts: Dict[Tuple[str, str], int] = {}
+            entity_counts: dict[tuple[str, str], int] = {}
 
             for ent in doc.ents:
                 key = (ent.text, ent.label_)
@@ -145,7 +146,7 @@ class LazyEntityExtractor:
             logger.warning(f"Entity extraction failed: {e}")
             return []
 
-    def _cache_entities(self, cache_key: int, text: str, entities: List[ExtractedEntity]) -> None:
+    def _cache_entities(self, cache_key: int, text: str, entities: list[ExtractedEntity]) -> None:
         """Cache extracted entities"""
         # Remove oldest entry if cache is full
         if len(self.cache) >= self.cache_size:
@@ -159,7 +160,7 @@ class LazyEntityExtractor:
             extracted_at=datetime.utcnow(),
         )
 
-    def get_cache_stats(self) -> Dict[str, object]:
+    def get_cache_stats(self) -> dict[str, object]:
         """Get cache statistics"""
         total = self.cache_hits + self.cache_misses
         hit_rate = (self.cache_hits / total * 100) if total > 0 else 0
@@ -179,10 +180,10 @@ class LazyEntityExtractor:
 
 
 def extract_entities_from_articles(
-    articles: List[Article],
+    articles: list[Article],
     extractor: LazyEntityExtractor,
     field: str = "summary",
-) -> Dict[int, List[ExtractedEntity]]:
+) -> dict[int, list[ExtractedEntity]]:
     """
     Extract entities from multiple articles using lazy extraction.
 
@@ -211,8 +212,8 @@ def extract_entities_from_articles(
 
 
 def get_entity_overlap(
-    entities_list1: List[ExtractedEntity],
-    entities_list2: List[ExtractedEntity],
+    entities_list1: list[ExtractedEntity],
+    entities_list2: list[ExtractedEntity],
 ) -> float:
     """
     Calculate overlap between two entity lists.
@@ -238,9 +239,9 @@ def get_entity_overlap(
 
 
 def get_entity_overlap_batch(
-    entities_by_article: Dict[int, List[ExtractedEntity]],
-    article_pairs: List[Tuple[int, int]],
-) -> Dict[Tuple[int, int], float]:
+    entities_by_article: dict[int, list[ExtractedEntity]],
+    article_pairs: list[tuple[int, int]],
+) -> dict[tuple[int, int], float]:
     """
     Calculate entity overlap for multiple article pairs.
 
@@ -272,7 +273,7 @@ class EntityExtractionStream:
 
     def __init__(
         self,
-        articles: List[Article],
+        articles: list[Article],
         extractor: LazyEntityExtractor,
         batch_size: int = 100,
     ):
@@ -291,14 +292,14 @@ class EntityExtractionStream:
     def __iter__(self):
         """Iterate over extraction results in batches"""
         for i in range(0, len(self.articles), self.batch_size):
-            batch = self.articles[i:i + self.batch_size]
+            batch = self.articles[i : i + self.batch_size]
             results = extract_entities_from_articles(
                 batch,
                 self.extractor,
             )
             yield results
 
-    def get_all_entities(self) -> Dict[int, List[ExtractedEntity]]:
+    def get_all_entities(self) -> dict[int, list[ExtractedEntity]]:
         """Get all extracted entities (loads into memory)"""
         all_entities = {}
         for batch_results in self:

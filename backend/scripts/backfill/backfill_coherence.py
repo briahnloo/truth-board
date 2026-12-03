@@ -128,7 +128,7 @@ def backfill_coherence():
         print(f"  Very Low (0-39): {very_low} events")
 
         conflicts = db.query(Event).filter(Event.has_conflict == True).count()
-        print(f"\n Total conflicts: {conflicts} events")
+        print(f"\nTotal conflicts: {conflicts} events")
 
         avg_coherence = db.query(Event).filter(Event.coherence_score != None).all()
         if avg_coherence:

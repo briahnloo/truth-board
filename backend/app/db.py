@@ -1,12 +1,13 @@
 """Database connection and session management"""
 
 import os
-from typing import Generator
+from collections.abc import Generator
 
-from app.config import settings
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import settings
 
 # Create database engine (supports both SQLite and PostgreSQL)
 is_sqlite = settings.database_url.startswith("sqlite")
@@ -47,15 +48,15 @@ def run_migrations() -> None:
     """Run database migrations"""
     try:
         db = SessionLocal()
-        
+
         # Detect database type
-        is_postgres = 'postgresql' in settings.database_url.lower()
-        
+        is_postgres = "postgresql" in settings.database_url.lower()
+
         if is_postgres:
             # PostgreSQL: Check columns using information_schema
             result = db.execute(text("""
-                SELECT column_name 
-                FROM information_schema.columns 
+                SELECT column_name
+                FROM information_schema.columns
                 WHERE table_name = 'events'
             """))
             columns = [row[0] for row in result.fetchall()]
@@ -63,31 +64,32 @@ def run_migrations() -> None:
             # SQLite: Use PRAGMA
             result = db.execute(text("PRAGMA table_info(events)"))
             columns = [row[1] for row in result.fetchall()]
-        
+
         # Add category column if it doesn't exist
-        if 'category' not in columns:
+        if "category" not in columns:
             print("Adding 'category' column...")
             db.execute(text("ALTER TABLE events ADD COLUMN category VARCHAR(50)"))
             db.commit()
             print("Added 'category' column")
-        
+
         # Add category_confidence column if it doesn't exist
-        if 'category_confidence' not in columns:
+        if "category_confidence" not in columns:
             print("Adding 'category_confidence' column...")
             if is_postgres:
-                db.execute(text("ALTER TABLE events ADD COLUMN category_confidence DOUBLE PRECISION"))
+                db.execute(
+                    text("ALTER TABLE events ADD COLUMN category_confidence DOUBLE PRECISION")
+                )
             else:
                 db.execute(text("ALTER TABLE events ADD COLUMN category_confidence FLOAT"))
             db.commit()
             print("Added 'category_confidence' column")
-        
+
         db.close()
         print("Database migrations completed")
-        
+
     except Exception as e:
         print(f"Migration error: {e}")
         # Don't fail startup if migrations fail
-        pass
 
 
 def init_db() -> None:
@@ -101,11 +103,13 @@ def init_db() -> None:
 
     # Create all tables
     Base.metadata.create_all(bind=engine)
-    
+
     # Run migrations
     run_migrations()
-    
-    print(f"Database initialized: {settings.database_url.split('@')[-1] if '@' in settings.database_url else settings.database_url}")
+
+    print(
+        f"Database initialized: {settings.database_url.split('@')[-1] if '@' in settings.database_url else settings.database_url}"
+    )
 
 
 def check_db_health() -> bool:

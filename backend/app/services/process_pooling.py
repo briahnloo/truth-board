@@ -19,10 +19,10 @@ This saves memory by:
 """
 
 import multiprocessing as mp
-from concurrent.futures import ProcessPoolExecutor, as_completed, TimeoutError
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor, TimeoutError, as_completed
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Tuple
-from functools import partial
+from typing import Any
 
 from loguru import logger
 
@@ -30,7 +30,8 @@ from loguru import logger
 @dataclass
 class PoolConfig:
     """Configuration for process pool"""
-    max_workers: Optional[int] = None  # None = CPU count
+
+    max_workers: int | None = None  # None = CPU count
     timeout_seconds: int = 300
     chunk_size: int = 100
     use_processes: bool = True  # Use processes instead of threads
@@ -39,7 +40,7 @@ class PoolConfig:
 class PipelineProcessPool:
     """Manages process pool for pipeline tasks"""
 
-    def __init__(self, config: Optional[PoolConfig] = None):
+    def __init__(self, config: PoolConfig | None = None):
         """
         Initialize process pool.
 
@@ -47,7 +48,7 @@ class PipelineProcessPool:
             config: Pool configuration
         """
         self.config = config or PoolConfig()
-        self.executor: Optional[ProcessPoolExecutor] = None
+        self.executor: ProcessPoolExecutor | None = None
         self.stats = {
             "tasks_submitted": 0,
             "tasks_completed": 0,
@@ -89,11 +90,11 @@ class PipelineProcessPool:
     def map(
         self,
         func: Callable,
-        data: List[Any],
-        chunk_size: Optional[int] = None,
-        timeout_seconds: Optional[int] = None,
+        data: list[Any],
+        chunk_size: int | None = None,
+        timeout_seconds: int | None = None,
         description: str = "Processing",
-    ) -> List[Any]:
+    ) -> list[Any]:
         """
         Map function over data in parallel.
 
@@ -113,15 +114,14 @@ class PipelineProcessPool:
         chunk_size = chunk_size or self.config.chunk_size
         timeout_seconds = timeout_seconds or self.config.timeout_seconds
 
-        logger.info(f"{description}: Processing {len(data)} items in {len(data) // chunk_size + 1} chunks")
+        logger.info(
+            f"{description}: Processing {len(data)} items in {len(data) // chunk_size + 1} chunks"
+        )
 
         results = []
         failed = []
 
-        futures = {
-            self.executor.submit(func, item): i
-            for i, item in enumerate(data)
-        }
+        futures = {self.executor.submit(func, item): i for i, item in enumerate(data)}
 
         self.stats["tasks_submitted"] += len(data)
 
@@ -136,7 +136,7 @@ class PipelineProcessPool:
                 failed.append((idx, TimeoutError("Task timeout")))
                 self.stats["tasks_failed"] += 1
             except Exception as e:
-                logger.error(f"{description}: Task {idx} failed: {type(e).__name__}: {str(e)}")
+                logger.error(f"{description}: Task {idx} failed: {type(e).__name__}: {e!s}")
                 failed.append((idx, e))
                 self.stats["tasks_failed"] += 1
 
@@ -150,12 +150,8 @@ class PipelineProcessPool:
         return ordered_results
 
     def map_with_fallback(
-        self,
-        func: Callable,
-        data: List[Any],
-        fallback_func: Optional[Callable] = None,
-        **kwargs
-    ) -> List[Any]:
+        self, func: Callable, data: list[Any], fallback_func: Callable | None = None, **kwargs
+    ) -> list[Any]:
         """
         Map function with fallback for failed items.
 
@@ -191,8 +187,8 @@ class PipelineProcessPool:
     def apply(
         self,
         func: Callable,
-        args: Tuple = (),
-        timeout_seconds: Optional[int] = None,
+        args: tuple = (),
+        timeout_seconds: int | None = None,
     ) -> Any:
         """
         Apply function with args (blocking).
@@ -219,21 +215,21 @@ class PipelineProcessPool:
         except TimeoutError:
             self.stats["tasks_failed"] += 1
             raise TimeoutError(f"Task exceeded {timeout_seconds}s timeout")
-        except Exception as e:
+        except Exception:
             self.stats["tasks_failed"] += 1
             raise
 
-    def get_stats(self) -> Dict[str, any]:
+    def get_stats(self) -> dict[str, any]:
         """Get pool statistics"""
         return self.stats.copy()
 
 
 def batch_embeddings(
-    texts: List[str],
+    texts: list[str],
     embedding_func: Callable,
     batch_size: int = 100,
-    pool: Optional[PipelineProcessPool] = None,
-) -> List:
+    pool: PipelineProcessPool | None = None,
+) -> list:
     """
     Compute embeddings in batches using process pool.
 
@@ -254,10 +250,7 @@ def batch_embeddings(
 
     try:
         # Create batches
-        batches = [
-            texts[i:i + batch_size]
-            for i in range(0, len(texts), batch_size)
-        ]
+        batches = [texts[i : i + batch_size] for i in range(0, len(texts), batch_size)]
 
         logger.info(f"Computing embeddings for {len(texts)} texts in {len(batches)} batches")
 
@@ -283,10 +276,10 @@ def batch_embeddings(
 
 
 def parallel_fact_check(
-    articles: List[Dict[str, str]],
+    articles: list[dict[str, str]],
     fact_check_func: Callable,
-    pool: Optional[PipelineProcessPool] = None,
-) -> List[Dict[str, any]]:
+    pool: PipelineProcessPool | None = None,
+) -> list[dict[str, any]]:
     """
     Fact-check articles in parallel.
 
@@ -322,10 +315,10 @@ def parallel_fact_check(
 
 
 def parallel_entity_extraction(
-    texts: List[str],
+    texts: list[str],
     entity_extract_func: Callable,
-    pool: Optional[PipelineProcessPool] = None,
-) -> List:
+    pool: PipelineProcessPool | None = None,
+) -> list:
     """
     Extract entities from texts in parallel.
 
@@ -365,9 +358,9 @@ class ProcessPoolRegistry:
 
     def __init__(self):
         """Initialize pool registry"""
-        self.pools: Dict[str, PipelineProcessPool] = {}
+        self.pools: dict[str, PipelineProcessPool] = {}
 
-    def get_or_create(self, name: str, config: Optional[PoolConfig] = None) -> PipelineProcessPool:
+    def get_or_create(self, name: str, config: PoolConfig | None = None) -> PipelineProcessPool:
         """
         Get or create a named process pool.
 
@@ -386,7 +379,7 @@ class ProcessPoolRegistry:
 
         return self.pools[name]
 
-    def get(self, name: str) -> Optional[PipelineProcessPool]:
+    def get(self, name: str) -> PipelineProcessPool | None:
         """Get existing pool by name"""
         return self.pools.get(name)
 
@@ -397,12 +390,9 @@ class ProcessPoolRegistry:
             pool.shutdown()
         self.pools.clear()
 
-    def get_all_stats(self) -> Dict[str, Dict[str, any]]:
+    def get_all_stats(self) -> dict[str, dict[str, any]]:
         """Get stats from all pools"""
-        return {
-            name: pool.get_stats()
-            for name, pool in self.pools.items()
-        }
+        return {name: pool.get_stats() for name, pool in self.pools.items()}
 
     def __enter__(self):
         """Context manager entry"""
@@ -417,7 +407,7 @@ class ProcessPoolRegistry:
 _pool_registry = ProcessPoolRegistry()
 
 
-def get_pool(name: str = "default", config: Optional[PoolConfig] = None) -> PipelineProcessPool:
+def get_pool(name: str = "default", config: PoolConfig | None = None) -> PipelineProcessPool:
     """Get or create a named process pool from global registry"""
     return _pool_registry.get_or_create(name, config)
 

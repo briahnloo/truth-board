@@ -6,7 +6,7 @@ logging, and Pydantic model validation. Includes LRU caching for performance.
 
 import json
 from functools import lru_cache
-from typing import Any, Dict, List, Optional, Type, TypeVar
+from typing import Any, TypeVar
 
 from loguru import logger
 
@@ -16,7 +16,7 @@ T = TypeVar("T")
 # LRU cache for parsed JSON deserialization (avoids reparsing same JSON strings)
 # Cache size: 1000 most recent unique JSON strings
 @lru_cache(maxsize=1000)
-def _parse_json_internal(json_str: str, target_class_name: str) -> Optional[Dict[str, Any]]:
+def _parse_json_internal(json_str: str, target_class_name: str) -> dict[str, Any] | None:
     """
     Internal cached JSON parsing (just returns dict).
 
@@ -30,11 +30,11 @@ def _parse_json_internal(json_str: str, target_class_name: str) -> Optional[Dict
 
 
 def parse_json_body(
-    json_str: Optional[str],
-    target_class: Type[T],
+    json_str: str | None,
+    target_class: type[T],
     field_name: str = "field",
     allow_list: bool = False,
-) -> Optional[T]:
+) -> T | None:
     """
     Parse a JSON string and deserialize to a Pydantic model instance.
 
@@ -84,9 +84,7 @@ def parse_json_body(
         # Handle list deserialization
         if allow_list:
             if not isinstance(data, list):
-                logger.warning(
-                    f"{field_name}: Expected list in JSON, got {type(data).__name__}"
-                )
+                logger.warning(f"{field_name}: Expected list in JSON, got {type(data).__name__}")
                 return None
 
             instances = []
@@ -106,9 +104,7 @@ def parse_json_body(
 
         # Handle single object deserialization
         if not isinstance(data, dict):
-            logger.warning(
-                f"{field_name}: Expected dict in JSON, got {type(data).__name__}"
-            )
+            logger.warning(f"{field_name}: Expected dict in JSON, got {type(data).__name__}")
             return None
 
         return target_class(**data)
@@ -123,10 +119,10 @@ def parse_json_body(
 
 
 def parse_json_list(
-    json_str: Optional[str],
-    target_class: Type[T],
+    json_str: str | None,
+    target_class: type[T],
     field_name: str = "field",
-) -> List[T]:
+) -> list[T]:
     """
     Parse a JSON string as a list and deserialize to Pydantic model instances.
 
@@ -148,13 +144,11 @@ def parse_json_list(
         ... )
         >>> print(len(flags))  # Could be 0 if parse failed
     """
-    result = parse_json_body(
-        json_str, target_class, field_name=field_name, allow_list=True
-    )
+    result = parse_json_body(json_str, target_class, field_name=field_name, allow_list=True)
     return result if result else []
 
 
-def safe_json_loads(json_str: Optional[str], default: Any = None) -> Any:
+def safe_json_loads(json_str: str | None, default: Any = None) -> Any:
     """
     Safely parse JSON string, returning default value on any error.
 

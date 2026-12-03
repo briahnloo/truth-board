@@ -15,35 +15,41 @@ Key optimizations:
 This saves 150MB+ by streaming data instead of loading all at once.
 """
 
+import gc
+from collections import deque
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
-from collections import deque
-import time
-import gc
+from typing import Any
 
 from loguru import logger
 
-from app.models import Article, Event
+from app.models import Article
 
 
 @dataclass
 class StageMetrics:
     """Metrics for a pipeline stage"""
+
     stage_name: str
     start_time: datetime
-    end_time: Optional[datetime] = None
+    end_time: datetime | None = None
     items_processed: int = 0
     items_failed: int = 0
     memory_before_mb: float = 0.0
     memory_after_mb: float = 0.0
     duration_seconds: float = 0.0
 
+    @property
+    def memory_delta_mb(self) -> float:
+        return self.memory_after_mb - self.memory_before_mb
+
     def finalize(self) -> None:
         """Finalize metrics"""
         if self.end_time is None:
             self.end_time = datetime.utcnow()
-            self.duration_seconds = (self.end_time - self.start_time).total_seconds()
+            if not self.duration_seconds:
+                self.duration_seconds = (self.end_time - self.start_time).total_seconds()
 
     def to_dict(self) -> dict:
         """Convert to dict"""
@@ -54,20 +60,20 @@ class StageMetrics:
             "items_failed": self.items_failed,
             "duration_seconds": self.duration_seconds,
             "items_per_second": (
-                self.items_processed / self.duration_seconds
-                if self.duration_seconds > 0 else 0
+                self.items_processed / self.duration_seconds if self.duration_seconds > 0 else 0
             ),
-            "memory_delta_mb": self.memory_after_mb - self.memory_before_mb,
+            "memory_delta_mb": self.memory_delta_mb,
         }
 
 
 @dataclass
 class PipelineMetrics:
     """Metrics for entire pipeline"""
+
     pipeline_name: str
     start_time: datetime
-    end_time: Optional[datetime] = None
-    stage_metrics: Dict[str, StageMetrics] = field(default_factory=dict)
+    end_time: datetime | None = None
+    stage_metrics: dict[str, StageMetrics] = field(default_factory=dict)
     total_items_processed: int = 0
     total_items_failed: int = 0
     total_duration_seconds: float = 0.0
@@ -97,12 +103,10 @@ class PipelineMetrics:
             "total_duration_seconds": self.total_duration_seconds,
             "items_per_second": (
                 self.total_items_processed / self.total_duration_seconds
-                if self.total_duration_seconds > 0 else 0
+                if self.total_duration_seconds > 0
+                else 0
             ),
-            "stages": {
-                name: metrics.to_dict()
-                for name, metrics in self.stage_metrics.items()
-            },
+            "stages": {name: metrics.to_dict() for name, metrics in self.stage_metrics.items()},
         }
 
 
@@ -110,6 +114,7 @@ def get_memory_usage_mb() -> float:
     """Get current memory usage in MB"""
     try:
         import psutil
+
         process = psutil.Process()
         return process.memory_info().rss / (1024 * 1024)
     except ImportError:
@@ -127,7 +132,7 @@ class PipelineMonitor:
             pipeline_name: Name of pipeline
         """
         self.pipeline_name = pipeline_name
-        self.current_stage: Optional[StageMetrics] = None
+        self.current_stage: StageMetrics | None = None
         self.metrics = PipelineMetrics(
             pipeline_name=pipeline_name,
             start_time=datetime.utcnow(),
@@ -156,7 +161,7 @@ class PipelineMonitor:
         logger.info(f"[{self.pipeline_name}] Starting stage: {stage_name}")
         return self.current_stage
 
-    def end_stage(self) -> Optional[StageMetrics]:
+    def end_stage(self) -> StageMetrics | None:
         """End current stage and return metrics"""
         if self.current_stage is None:
             return None
@@ -203,8 +208,8 @@ class PipelineMonitor:
 
 
 def stream_articles(
-    article_ids: List[int],
-    fetch_func: Callable[[int], Optional[Article]],
+    article_ids: list[int],
+    fetch_func: Callable[[int], Article | None],
     batch_size: int = 100,
 ) -> Generator[Article, None, None]:
     """
@@ -236,8 +241,8 @@ def stream_embeddings(
     articles: Generator[Article, None, None],
     embed_func: Callable[[str], Any],
     batch_size: int = 100,
-    monitor: Optional[PipelineMonitor] = None,
-) -> Generator[Tuple[Article, Any], None, None]:
+    monitor: PipelineMonitor | None = None,
+) -> Generator[tuple[Article, Any], None, None]:
     """
     Stream embeddings for articles without loading all into memory.
 
@@ -292,11 +297,11 @@ def stream_embeddings(
 
 def stream_clustering(
     articles: Generator[Article, None, None],
-    embeddings: Generator[Tuple[Article, Any], None, None],
-    cluster_func: Callable[[List[Article], Any], List[int]],
+    embeddings: Generator[tuple[Article, Any], None, None],
+    cluster_func: Callable[[list[Article], Any], list[int]],
     batch_size: int = 100,
-    monitor: Optional[PipelineMonitor] = None,
-) -> Generator[Tuple[Article, int], None, None]:
+    monitor: PipelineMonitor | None = None,
+) -> Generator[tuple[Article, int], None, None]:
     """
     Stream clustering results without loading all into memory.
 
@@ -361,9 +366,9 @@ class MemoryTracker:
             threshold_mb: Memory threshold for alerts
         """
         self.threshold_mb = threshold_mb
-        self.measurements: List[Tuple[datetime, float]] = []
+        self.measurements: list[tuple[datetime, float]] = []
         self.peak_mb = 0.0
-        self.peak_at: Optional[datetime] = None
+        self.peak_at: datetime | None = None
 
     def record(self) -> float:
         """Record current memory usage"""
@@ -375,12 +380,14 @@ class MemoryTracker:
             self.peak_at = datetime.utcnow()
 
         if memory_mb > self.threshold_mb:
-            logger.warning(f"Memory usage high: {memory_mb:.1f}MB (threshold: {self.threshold_mb}MB)")
+            logger.warning(
+                f"Memory usage high: {memory_mb:.1f}MB (threshold: {self.threshold_mb}MB)"
+            )
             gc.collect()
 
         return memory_mb
 
-    def get_stats(self) -> Dict[str, object]:
+    def get_stats(self) -> dict[str, object]:
         """Get memory statistics"""
         if not self.measurements:
             return {}
@@ -394,10 +401,7 @@ class MemoryTracker:
             "measurements": len(self.measurements),
         }
 
-    def get_memory_trend(self, minutes: int = 30) -> List[Tuple[datetime, float]]:
+    def get_memory_trend(self, minutes: int = 30) -> list[tuple[datetime, float]]:
         """Get memory trend for last N minutes"""
         cutoff = datetime.utcnow() - timedelta(minutes=minutes)
-        return [
-            (ts, mem) for ts, mem in self.measurements
-            if ts > cutoff
-        ]
+        return [(ts, mem) for ts, mem in self.measurements if ts > cutoff]

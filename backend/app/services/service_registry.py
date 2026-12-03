@@ -5,14 +5,14 @@ repeated instantiation of heavy services like embedding models, NLP models,
 and bias analyzers.
 """
 
-from typing import Dict, Any, Optional
 from threading import Lock
+from typing import Any
 
 # Thread-safe lock for concurrent access
 _lock = Lock()
 
 # Singleton instances storage
-_instances: Dict[str, Any] = {}
+_instances: dict[str, Any] = {}
 
 
 def get_instance(service_name: str, factory_fn, *args, **kwargs) -> Any:
@@ -49,8 +49,7 @@ def clear_instance(service_name: str) -> None:
         service_name: Name of the service to clear
     """
     with _lock:
-        if service_name in _instances:
-            del _instances[service_name]
+        _instances.pop(service_name, None)
 
 
 def clear_all() -> None:
@@ -79,8 +78,9 @@ def get_embedding_model():
     Returns:
         SentenceTransformer instance
     """
-    from app.config import settings
     from sentence_transformers import SentenceTransformer
+
+    from app.config import settings
 
     def create_model():
         print(f"Loading embedding model: {settings.embedding_model}")
@@ -132,7 +132,7 @@ def get_fact_checker():
             print("FactChecker loaded")
             return checker
         except Exception as e:
-            print(f" Warning: Could not load FactChecker: {e}")
+            print(f"Warning: Could not load FactChecker: {e}")
             return None
 
     return get_instance("fact_checker", create_fact_checker)

@@ -37,7 +37,7 @@ def create_test_event_data():
             print(f"Events with 2+ sources (politics/international): {conflicts_count}")
 
             if conflicts_count == 0:
-                print("\n No events with 2+ sources. This is why conflicts section is empty.")
+                print("\nNo events with 2+ sources. This is why conflicts section is empty.")
                 print("Check your ingestion pipeline or manually ingest data.")
 
             return

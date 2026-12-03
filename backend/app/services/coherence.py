@@ -7,18 +7,17 @@ Uses embeddings, entity overlap, and title consistency to measure agreement.
 import json
 import os
 from collections import Counter
-from dataclasses import dataclass, asdict
-from typing import List, Optional, Tuple
+from dataclasses import asdict, dataclass
 from urllib.parse import urlparse
 
 import numpy as np
-import spacy
 from openai import OpenAI
-from app.models import Article
-from app.services.content_fetcher import ContentFetcher
-from app.services.service_registry import get_nlp_model, get_bias_analyzer
 from sklearn.cluster import AgglomerativeClustering
 from sklearn.metrics.pairwise import cosine_similarity
+
+from app.models import Article
+from app.services.content_fetcher import ContentFetcher
+from app.services.service_registry import get_bias_analyzer, get_nlp_model
 
 
 def get_nlp():
@@ -29,6 +28,7 @@ def get_nlp():
 @dataclass
 class ArticleExcerpt:
     """Represents a key excerpt from an article showing perspective differences"""
+
     source: str
     title: str
     url: str
@@ -39,19 +39,21 @@ class ArticleExcerpt:
 @dataclass
 class NarrativePerspective:
     """Represents a narrative perspective within a conflicting event"""
-    sources: List[str]
+
+    sources: list[str]
     article_count: int
     representative_title: str
-    key_entities: List[str]
+    key_entities: list[str]
     sentiment: str  # "negative", "neutral", "positive"
-    focus_keywords: List[str]
-    political_leaning: Optional[str] = None  # "left", "center", "right"
-    representative_excerpts: Optional[List[dict]] = None  # List of ArticleExcerpt as dicts
+    focus_keywords: list[str]
+    political_leaning: str | None = None  # "left", "center", "right"
+    representative_excerpts: list[dict] | None = None  # List of ArticleExcerpt as dicts
 
 
 @dataclass
 class NumericDiscrepancy:
     """Represents a numerical difference between perspectives"""
+
     metric: str  # What's being measured (e.g., "crowd size", "casualties")
     values_by_perspective: dict  # {perspective_idx: value_str}
     significance: str  # "high", "medium", "low"
@@ -60,6 +62,7 @@ class NumericDiscrepancy:
 @dataclass
 class ConflictClassification:
     """Classify the nature of a conflict"""
+
     conflict_type: str  # "numerical", "attribution", "framing", "facts", "interpretation"
     is_factual_dispute: bool  # True if claims contradict facts
     is_framing_difference: bool  # True if same facts, different spin
@@ -69,17 +72,18 @@ class ConflictClassification:
 @dataclass
 class ConflictExplanation:
     """Explains why sources present different narratives"""
-    perspectives: List[dict]  # List of NarrativePerspective as dicts
+
+    perspectives: list[dict]  # List of NarrativePerspective as dicts
     key_difference: str
     difference_type: str  # "emphasis", "facts", "interpretation", "framing"
-    numeric_discrepancies: Optional[List[dict]] = None  # List of NumericDiscrepancy as dicts
-    classification: Optional[dict] = None  # ConflictClassification as dict
-    keyword_overlap: Optional[float] = None  # 0-1, higher = more similar perspectives
+    numeric_discrepancies: list[dict] | None = None  # List of NumericDiscrepancy as dicts
+    classification: dict | None = None  # ConflictClassification as dict
+    keyword_overlap: float | None = None  # 0-1, higher = more similar perspectives
 
 
 def calculate_narrative_coherence(
-    articles: List[Article], embeddings: np.ndarray
-) -> Tuple[float, str, Optional[ConflictExplanation]]:
+    articles: list[Article], embeddings: np.ndarray
+) -> tuple[float, str, ConflictExplanation | None]:
     """
     Calculate how much sources agree on the narrative of an event.
 
@@ -116,7 +120,7 @@ def calculate_narrative_coherence(
     if severity != "none":
         # Check if we have left AND right coverage
         politically_diverse = has_political_diversity(articles)
-        
+
         # If not politically diverse, downgrade severity
         if not politically_diverse:
             # Events without left+right coverage are NOT true conflicts
@@ -135,15 +139,15 @@ def calculate_narrative_coherence(
         try:
             # Check if we should use political grouping
             # Use political grouping for high/medium conflict OR when politically diverse
-            use_political_grouping = (
-                coherence < 60 or has_political_diversity(articles)
-            )
-            
+            use_political_grouping = coherence < 60 or has_political_diversity(articles)
+
             if use_political_grouping:
                 perspectives, articles_by_perspective = group_by_political_bias(articles)
             else:
-                perspectives, articles_by_perspective = identify_narrative_perspectives(articles, embeddings)
-            
+                perspectives, articles_by_perspective = identify_narrative_perspectives(
+                    articles, embeddings
+                )
+
             explanation = generate_conflict_explanation(perspectives, articles_by_perspective)
         except Exception as e:
             print(f"Warning: Failed to generate conflict explanation: {e}")
@@ -178,7 +182,7 @@ def calculate_embedding_similarity(embeddings: np.ndarray) -> float:
     return avg_similarity
 
 
-def calculate_entity_overlap(articles: List[Article]) -> float:
+def calculate_entity_overlap(articles: list[Article]) -> float:
     """
     Calculate how much entities overlap across articles.
 
@@ -204,7 +208,7 @@ def calculate_entity_overlap(articles: List[Article]) -> float:
             try:
                 stored_entities = json.loads(article.entities_json)
                 entities.update([e.lower() for e in stored_entities])
-            except:
+            except Exception:
                 pass
 
         # If no stored entities, extract from title
@@ -238,7 +242,7 @@ def calculate_entity_overlap(articles: List[Article]) -> float:
     return float(np.mean(similarities)) if similarities else 0.5
 
 
-def calculate_title_consistency(articles: List[Article]) -> float:
+def calculate_title_consistency(articles: list[Article]) -> float:
     """
     Calculate how similar article titles are.
 
@@ -312,7 +316,7 @@ def calculate_title_consistency(articles: List[Article]) -> float:
 def determine_conflict_severity(coherence_score: float) -> str:
     """
     Determine conflict severity based on coherence score.
-    
+
     Stricter thresholds to avoid flagging minor title variations as conflicts.
 
     Args:
@@ -331,7 +335,7 @@ def determine_conflict_severity(coherence_score: float) -> str:
         return "high"  # Very low coherence, major conflict
 
 
-def has_political_diversity(articles: List[Article]) -> bool:
+def has_political_diversity(articles: list[Article]) -> bool:
     """
     Check if articles come from sources across the political spectrum.
 
@@ -343,30 +347,32 @@ def has_political_diversity(articles: List[Article]) -> bool:
     """
     try:
         bias_analyzer = get_bias_analyzer()
-        
+
         has_left = False
         has_right = False
-        
+
         for article in articles:
             domain = extract_domain(article.source)
             bias = bias_analyzer.get_source_bias(domain)
-            
+
             if bias:
                 political = bias.political
                 # Lowered threshold to 0.45 to catch moderate leanings
                 # (e.g., independent.co.uk with left=0.5 now counts as left-leaning)
-                if political.get('left', 0) >= 0.45:
+                if political.get("left", 0) >= 0.45:
                     has_left = True
-                if political.get('right', 0) >= 0.45:
+                if political.get("right", 0) >= 0.45:
                     has_right = True
-        
+
         return has_left and has_right
     except Exception as e:
         print(f"Warning: Could not check political diversity: {e}")
         return False
 
 
-def group_by_political_bias(articles: List[Article]) -> Tuple[List[NarrativePerspective], List[List[Article]]]:
+def group_by_political_bias(
+    articles: list[Article],
+) -> tuple[list[NarrativePerspective], list[list[Article]]]:
     """. fu
     Group articles by the political leaning of their source.
 
@@ -380,22 +386,22 @@ def group_by_political_bias(articles: List[Article]) -> Tuple[List[NarrativePers
     """
     try:
         bias_analyzer = get_bias_analyzer()
-        
+
         # Group articles by political leaning
         left_articles = []
         center_articles = []
         right_articles = []
-        
+
         for article in articles:
             domain = extract_domain(article.source)
             bias = bias_analyzer.get_source_bias(domain)
-            
+
             if bias:
                 political = bias.political  # BiasScore object, not dict
-                left_score = political.get('left', 0)
-                center_score = political.get('center', 0)
-                right_score = political.get('right', 0)
-                
+                left_score = political.get("left", 0)
+                center_score = political.get("center", 0)
+                right_score = political.get("right", 0)
+
                 # Assign to dominant political leaning
                 if left_score > center_score and left_score > right_score:
                     left_articles.append(article)
@@ -406,34 +412,34 @@ def group_by_political_bias(articles: List[Article]) -> Tuple[List[NarrativePers
             else:
                 # Unknown bias, put in center
                 center_articles.append(article)
-        
+
         # Create perspectives for each group that has articles
         perspectives = []
         articles_by_perspective = []
-        
+
         if left_articles:
             perspective = analyze_perspective_group(left_articles)
             perspective.political_leaning = "left"
             perspectives.append(perspective)
             articles_by_perspective.append(left_articles)
-        
+
         if center_articles:
             perspective = analyze_perspective_group(center_articles)
             perspective.political_leaning = "center"
             perspectives.append(perspective)
             articles_by_perspective.append(center_articles)
-        
+
         if right_articles:
             perspective = analyze_perspective_group(right_articles)
             perspective.political_leaning = "right"
             perspectives.append(perspective)
             articles_by_perspective.append(right_articles)
-        
+
         if perspectives:
             return perspectives, articles_by_perspective
         else:
             return [analyze_perspective_group(articles)], [articles]
-        
+
     except Exception as e:
         print(f"Warning: Political grouping failed, falling back to narrative grouping: {e}")
         # Fallback to regular narrative perspectives
@@ -441,8 +447,8 @@ def group_by_political_bias(articles: List[Article]) -> Tuple[List[NarrativePers
 
 
 def identify_narrative_perspectives(
-    articles: List[Article], embeddings: np.ndarray
-) -> Tuple[List[NarrativePerspective], List[List[Article]]]:
+    articles: list[Article], embeddings: np.ndarray
+) -> tuple[list[NarrativePerspective], list[list[Article]]]:
     """
     Cluster articles within an event into narrative sub-groups.
     Uses hybrid approach: separate US and international sources, then cluster US sources.
@@ -463,75 +469,79 @@ def identify_narrative_perspectives(
     international_articles = []
     us_indices = []
     international_indices = []
-    
+
     for i, article in enumerate(articles):
-        if article.source_country and article.source_country != 'US':
+        if article.source_country and article.source_country != "US":
             international_articles.append(article)
             international_indices.append(i)
         else:
             us_articles.append(article)
             us_indices.append(i)
-    
+
     perspectives = []
     articles_by_perspective = []
-    
+
     # Cluster US sources normally
     if len(us_articles) >= 2:
         us_embeddings = embeddings[us_indices]
         us_perspectives, us_article_groups = _cluster_us_sources(us_articles, us_embeddings)
         perspectives.extend(us_perspectives)
         articles_by_perspective.extend(us_article_groups)
-    
+
     # Create single international perspective if international sources exist
     if international_articles:
         international_perspective = _create_international_perspective(international_articles)
         perspectives.append(international_perspective)
         articles_by_perspective.append(international_articles)
-    
+
     return perspectives, articles_by_perspective
 
 
-def _cluster_us_sources(us_articles: List[Article], us_embeddings: np.ndarray) -> Tuple[List[NarrativePerspective], List[List[Article]]]:
+def _cluster_us_sources(
+    us_articles: list[Article], us_embeddings: np.ndarray
+) -> tuple[list[NarrativePerspective], list[list[Article]]]:
     """Cluster US sources using normal clustering approach."""
     if len(us_articles) < 2:
         return [analyze_perspective_group(us_articles)], [us_articles]
-    
+
     # Cluster into 2-3 groups (at least 2 articles per group)
     n_clusters = min(3, max(2, len(us_articles) // 2))
-    
+
     try:
         clustering = AgglomerativeClustering(
             n_clusters=n_clusters, metric="cosine", linkage="average"
         )
-        
+
         labels = clustering.fit_predict(us_embeddings)
-        
+
         # Build perspective groups
         perspectives = []
         articles_by_perspective = []
         for label in range(n_clusters):
             group_indices = np.where(labels == label)[0]
             group_articles = [us_articles[i] for i in group_indices]
-            
+
             if len(group_articles) > 0:
                 perspective = analyze_perspective_group(group_articles)
                 perspectives.append(perspective)
                 articles_by_perspective.append(group_articles)
-        
+
         return perspectives, articles_by_perspective
     except Exception as e:
         print(f"Warning: US clustering failed, using single group: {e}")
         return [analyze_perspective_group(us_articles)], [us_articles]
 
 
-def _create_international_perspective(international_articles: List[Article]) -> NarrativePerspective:
+def _create_international_perspective(
+    international_articles: list[Article],
+) -> NarrativePerspective:
     """Create a single perspective for all international sources."""
     # Get all sources
     sources = [article.source for article in international_articles]
-    
+
     # Get representative title
     rep_title = max(international_articles, key=lambda a: len(a.title)).title
-    
+
     # Extract entities
     all_entities = []
     for article in international_articles:
@@ -539,19 +549,19 @@ def _create_international_perspective(international_articles: List[Article]) -> 
             try:
                 entities = json.loads(article.entities_json)
                 all_entities.extend([e.lower() for e in entities])
-            except:
+            except Exception:
                 pass
-    
+
     # Get most common entities
     entity_counts = Counter(all_entities)
     key_entities = [e for e, _ in entity_counts.most_common(5)]
-    
+
     # Extract focus keywords
     focus_keywords = extract_distinctive_keywords(international_articles)
-    
+
     # Determine sentiment (simplified for international)
     sentiment = "neutral"  # Default for international sources
-    
+
     # Get representative excerpts
     representative_excerpts = []
     for article in international_articles[:3]:  # Limit to 3 excerpts
@@ -560,10 +570,10 @@ def _create_international_perspective(international_articles: List[Article]) -> 
             title=article.title,
             url=article.url,
             excerpt=article.summary or article.title,
-            relevance_score=1.0
+            relevance_score=1.0,
         )
         representative_excerpts.append(asdict(excerpt))
-    
+
     return NarrativePerspective(
         sources=sources,
         article_count=len(international_articles),
@@ -572,13 +582,13 @@ def _create_international_perspective(international_articles: List[Article]) -> 
         sentiment=sentiment,
         focus_keywords=focus_keywords,
         political_leaning=None,  # International sources don't have US political leaning
-        representative_excerpts=representative_excerpts
+        representative_excerpts=representative_excerpts,
     )
 
 
 def create_pairwise_comparison(
-    articles: List[Article], embeddings: np.ndarray
-) -> Tuple[List[NarrativePerspective], List[List[Article]]]:
+    articles: list[Article], embeddings: np.ndarray
+) -> tuple[list[NarrativePerspective], list[list[Article]]]:
     """
     Create perspective groups when there are too few articles to cluster.
 
@@ -597,7 +607,7 @@ def create_pairwise_comparison(
     return perspectives, articles_by_perspective
 
 
-def analyze_perspective_group(articles: List[Article]) -> NarrativePerspective:
+def analyze_perspective_group(articles: list[Article]) -> NarrativePerspective:
     """
     Analyze what a narrative perspective group emphasizes.
 
@@ -609,7 +619,7 @@ def analyze_perspective_group(articles: List[Article]) -> NarrativePerspective:
     """
     # Extract focus keywords first
     focus_keywords = extract_distinctive_keywords(articles)
-    
+
     # Get representative title - pick one that contains most focus keywords
     rep_title = select_representative_title(articles, focus_keywords)
 
@@ -620,7 +630,7 @@ def analyze_perspective_group(articles: List[Article]) -> NarrativePerspective:
             try:
                 entities = json.loads(article.entities_json)
                 all_entities.extend([e.lower() for e in entities])
-            except:
+            except Exception:
                 pass
 
     # Get most common entities
@@ -639,7 +649,7 @@ def analyze_perspective_group(articles: List[Article]) -> NarrativePerspective:
             if domain not in seen_domains:
                 sources.append(domain)
                 seen_domains.add(domain)
-        except:
+        except Exception:
             if article.source not in seen_domains:
                 sources.append(article.source)
                 seen_domains.add(article.source)
@@ -654,51 +664,51 @@ def analyze_perspective_group(articles: List[Article]) -> NarrativePerspective:
     )
 
 
-def select_representative_title(articles: List[Article], focus_keywords: List[str]) -> str:
+def select_representative_title(articles: list[Article], focus_keywords: list[str]) -> str:
     """
     Select the most representative title for a perspective.
-    
+
     Prioritizes titles that:
     1. Contain the most focus keywords
     2. Are descriptive (not too short)
     3. Show clear framing/perspective
-    
+
     Args:
         articles: List of articles
         focus_keywords: Key terms this perspective emphasizes
-        
+
     Returns:
         Representative title string
     """
     if not articles:
         return ""
-    
+
     # Score each title
     best_title = None
     best_score = -1
-    
+
     for article in articles:
         title_lower = article.title.lower()
-        
+
         # Count how many focus keywords are in this title
         keyword_matches = sum(1 for kw in focus_keywords if kw in title_lower)
-        
+
         # Prefer titles with good length (not too short or too long)
         length_score = min(len(article.title) / 100.0, 1.0)  # Normalize to 0-1
         if len(article.title) < 30:
             length_score *= 0.5  # Penalize very short titles
-        
+
         # Combined score
         score = keyword_matches * 2 + length_score
-        
+
         if score > best_score:
             best_score = score
             best_title = article.title
-    
+
     # Fallback to longest title if no good match
     if best_title is None:
         best_title = max(articles, key=lambda a: len(a.title)).title
-    
+
     return best_title
 
 
@@ -719,13 +729,12 @@ def extract_domain(source: str) -> str:
         domain = source
 
     # Remove www. prefix
-    if domain.startswith("www."):
-        domain = domain[4:]
+    domain = domain.removeprefix("www.")
 
     return domain
 
 
-def extract_distinctive_keywords(articles: List[Article]) -> List[str]:
+def extract_distinctive_keywords(articles: list[Article]) -> list[str]:
     """
     Extract distinctive keywords from article titles.
 
@@ -784,28 +793,28 @@ def extract_distinctive_keywords(articles: List[Article]) -> List[str]:
     return keywords
 
 
-def determine_group_sentiment_llm(articles: List[Article]) -> str:
+def determine_group_sentiment_llm(articles: list[Article]) -> str:
     """
     Use LLM to accurately determine sentiment (positive/negative/neutral).
-    
+
     Only called for political conflicts, so minimal API usage.
-    
+
     Args:
         articles: List of articles
-        
+
     Returns:
         'positive', 'negative', or 'neutral'
     """
     openai_key = os.getenv("OPENAI_API_KEY")
     if not openai_key:
         return determine_group_sentiment(articles)  # Fallback to keyword-based
-    
+
     try:
         client = OpenAI(api_key=openai_key)
-        
+
         # Combine titles for analysis
         titles = "\n".join([f"- {a.title}" for a in articles[:5]])
-        
+
         prompt = f"""Analyze the overall sentiment/tone of these news headlines:
 
 {titles}
@@ -820,26 +829,29 @@ Respond with ONE WORD only: positive, negative, or neutral"""
         response = client.chat.completions.create(
             model="gpt-4o-mini",  # Cheaper model for simple task
             messages=[
-                {"role": "system", "content": "You analyze news sentiment. Respond with exactly one word."},
-                {"role": "user", "content": prompt}
+                {
+                    "role": "system",
+                    "content": "You analyze news sentiment. Respond with exactly one word.",
+                },
+                {"role": "user", "content": prompt},
             ],
             temperature=0.1,
             max_tokens=10,
         )
-        
+
         sentiment = response.choices[0].message.content.strip().lower()
-        
-        if sentiment in ['positive', 'negative', 'neutral']:
+
+        if sentiment in ["positive", "negative", "neutral"]:
             return sentiment
         else:
             return "neutral"
-            
+
     except Exception as e:
         print(f"LLM sentiment failed: {e}")
         return determine_group_sentiment(articles)  # Fallback
 
 
-def determine_group_sentiment(articles: List[Article]) -> str:
+def determine_group_sentiment(articles: list[Article]) -> str:
     """
     Determine sentiment of article group using simple heuristics.
 
@@ -889,39 +901,39 @@ def determine_group_sentiment(articles: List[Article]) -> str:
 
 
 def extract_differentiating_excerpts(
-    articles: List[Article],
+    articles: list[Article],
     perspective_context: str,
-    other_perspectives: List[str],
-    political_leaning: Optional[str] = None,
+    other_perspectives: list[str],
+    political_leaning: str | None = None,
     max_excerpts: int = 3,
-) -> List[ArticleExcerpt]:
+) -> list[ArticleExcerpt]:
     """
     Extract key excerpts from articles that show how this perspective differs.
-    
+
     Args:
         articles: List of articles in this perspective
         perspective_context: Description of what this perspective emphasizes
         other_perspectives: Descriptions of other perspectives for contrast
         political_leaning: Political leaning of this perspective (left/center/right)
         max_excerpts: Maximum number of excerpts to extract
-        
+
     Returns:
         List of ArticleExcerpt objects with differentiating quotes
     """
     excerpts = []
     content_fetcher = ContentFetcher(timeout=10)
-    
+
     # Try to fetch content for up to 5 articles (increased from 3)
-    articles_to_process = articles[:min(5, len(articles))]
-    
+    articles_to_process = articles[: min(5, len(articles))]
+
     for article in articles_to_process:
         try:
             # Fetch article content
             article_text = content_fetcher.fetch_article_text(article.url)
-            
+
             if not article_text:
                 continue
-            
+
             # Use LLM to extract differentiating excerpts
             excerpts_from_article = extract_excerpts_with_llm(
                 article=article,
@@ -930,17 +942,17 @@ def extract_differentiating_excerpts(
                 other_perspectives=other_perspectives,
                 political_leaning=political_leaning,
             )
-            
+
             excerpts.extend(excerpts_from_article)
-            
+
             # Stop if we have enough high-quality excerpts
             if len(excerpts) >= max_excerpts:
                 break
-                
+
         except Exception as e:
             print(f"Warning: Failed to extract excerpts from {article.url}: {e}")
             continue
-    
+
     # Return top excerpts by relevance score
     excerpts.sort(key=lambda x: x.relevance_score, reverse=True)
     return excerpts[:max_excerpts]
@@ -950,19 +962,19 @@ def extract_excerpts_with_llm(
     article: Article,
     article_text: str,
     perspective_context: str,
-    other_perspectives: List[str],
-    political_leaning: Optional[str] = None,
-) -> List[ArticleExcerpt]:
+    other_perspectives: list[str],
+    political_leaning: str | None = None,
+) -> list[ArticleExcerpt]:
     """
     Use LLM to identify key excerpts that show perspective differences.
-    
+
     Args:
         article: Article object
         article_text: Full article text
         perspective_context: What this perspective emphasizes
         other_perspectives: What other perspectives emphasize
         political_leaning: Political leaning of this source (left/center/right)
-        
+
     Returns:
         List of ArticleExcerpt objects
     """
@@ -971,25 +983,25 @@ def extract_excerpts_with_llm(
         if not openai_key:
             print("Warning: OPENAI_API_KEY not set, skipping excerpt extraction")
             return []
-        
+
         client = OpenAI(api_key=openai_key)
-        
+
         # Prepare contrast context
         contrast_text = "\n".join([f"- {p}" for p in other_perspectives])
-        
+
         # Truncate article text to fit in context (first ~3000 words)
         truncated_text = " ".join(article_text.split()[:3000])
-        
+
         # Add political context if available
         political_context = ""
         if political_leaning:
             political_map = {
                 "left": "liberal/progressive",
                 "right": "conservative",
-                "center": "centrist/neutral"
+                "center": "centrist/neutral",
             }
             political_context = f"\n\nThis is from a {political_map.get(political_leaning, political_leaning)} source."
-        
+
         prompt = f"""You are analyzing how different news sources frame the same event differently.
 
 This article represents a perspective that: {perspective_context}{political_context}
@@ -1030,24 +1042,27 @@ Return ONLY valid JSON in this exact format:
         response = client.chat.completions.create(
             model="gpt-4o",
             messages=[
-                {"role": "system", "content": "You are an expert media bias analyst who identifies the most contrasting excerpts from news articles. You understand how liberal and conservative sources frame events differently. Always respond with valid JSON."},
-                {"role": "user", "content": prompt}
+                {
+                    "role": "system",
+                    "content": "You are an expert media bias analyst who identifies the most contrasting excerpts from news articles. You understand how liberal and conservative sources frame events differently. Always respond with valid JSON.",
+                },
+                {"role": "user", "content": prompt},
             ],
             temperature=0.2,
             max_tokens=1500,
         )
-        
+
         # Parse response
         response_text = response.choices[0].message.content.strip()
-        
+
         # Extract JSON from response (handle markdown code blocks)
         if "```json" in response_text:
             response_text = response_text.split("```json")[1].split("```")[0].strip()
         elif "```" in response_text:
             response_text = response_text.split("```")[1].split("```")[0].strip()
-        
+
         result = json.loads(response_text)
-        
+
         # Convert to ArticleExcerpt objects
         excerpts = []
         for item in result.get("excerpts", []):
@@ -1059,19 +1074,20 @@ Return ONLY valid JSON in this exact format:
                 relevance_score=item["relevance_score"],
             )
             excerpts.append(excerpt)
-        
+
         return excerpts
-        
+
     except Exception as e:
         print(f"Warning: LLM excerpt extraction failed: {e}")
         import traceback
+
         traceback.print_exc()
         return []
 
 
 def generate_conflict_explanation(
-    perspectives: List[NarrativePerspective],
-    articles_by_perspective: Optional[List[List[Article]]] = None,
+    perspectives: list[NarrativePerspective],
+    articles_by_perspective: list[list[Article]] | None = None,
     force_excerpt_extraction: bool = False,
 ) -> ConflictExplanation:
     """
@@ -1086,7 +1102,7 @@ def generate_conflict_explanation(
     """
     # Identify what differs
     difference_type, generic_key_diff = identify_key_difference(perspectives)
-    
+
     # Try to generate detailed explanation with LLM
     detailed_explanation = None
     if has_perspective_diversity(perspectives):
@@ -1095,18 +1111,16 @@ def generate_conflict_explanation(
         if articles_by_perspective:
             for article_list in articles_by_perspective:
                 all_articles.extend(article_list)
-        
+
         # Extract event summary from articles
         event_summary = all_articles[0].title if all_articles else ""
         detailed_explanation = generate_detailed_conflict_explanation(
-            perspectives, 
-            event_summary, 
-            all_articles
+            perspectives, event_summary, all_articles
         )
-    
+
     # Use detailed explanation if available, fallback to generic
     key_diff = detailed_explanation if detailed_explanation else generic_key_diff
-    
+
     # Detect numerical discrepancies
     numeric_discrepancies = []
     if articles_by_perspective and len(articles_by_perspective) > 1:
@@ -1122,19 +1136,20 @@ def generate_conflict_explanation(
     if articles_by_perspective and len(articles_by_perspective) == len(perspectives):
         # Always extract if forced OR if multiple perspectives exist
         should_extract = force_excerpt_extraction or len(perspectives) > 1
-        
+
         if should_extract:
             for i, (perspective, articles) in enumerate(zip(perspectives, articles_by_perspective)):
                 try:
                     # Prepare context for this perspective
                     perspective_context = f"{perspective.representative_title} (focuses on: {', '.join(perspective.focus_keywords[:3])})"
-                    
+
                     # Prepare other perspectives for contrast
                     other_perspectives = [
                         f"{p.representative_title} (focuses on: {', '.join(p.focus_keywords[:3])})"
-                        for j, p in enumerate(perspectives) if j != i
+                        for j, p in enumerate(perspectives)
+                        if j != i
                     ]
-                    
+
                     # Extract excerpts
                     excerpts = extract_differentiating_excerpts(
                         articles=articles,
@@ -1143,27 +1158,30 @@ def generate_conflict_explanation(
                         political_leaning=perspective.political_leaning,
                         max_excerpts=2,
                     )
-                    
+
                     # Convert excerpts to dicts and store
                     if excerpts:
                         perspective.representative_excerpts = [asdict(e) for e in excerpts]
                 except Exception as e:
                     print(f"Warning: Failed to extract excerpts for perspective {i}: {e}")
                     import traceback
+
                     traceback.print_exc()
                     continue
 
     # Calculate keyword overlap between perspectives
     keyword_overlap = calculate_keyword_overlap(perspectives)
-    
+
     # Classify the type of conflict
     classification = classify_conflict_type(perspectives, numeric_discrepancies)
-    
+
     # Convert perspectives to dicts for JSON serialization
     perspective_dicts = [asdict(p) for p in perspectives]
-    
+
     # Convert numeric discrepancies to dicts
-    discrepancy_dicts = [asdict(d) for d in numeric_discrepancies] if numeric_discrepancies else None
+    discrepancy_dicts = (
+        [asdict(d) for d in numeric_discrepancies] if numeric_discrepancies else None
+    )
 
     return ConflictExplanation(
         perspectives=perspective_dicts,
@@ -1176,29 +1194,29 @@ def generate_conflict_explanation(
 
 
 def detect_numeric_discrepancies(
-    perspectives: List[NarrativePerspective],
-    articles_by_perspective: List[List[Article]],
-) -> List[NumericDiscrepancy]:
+    perspectives: list[NarrativePerspective],
+    articles_by_perspective: list[list[Article]],
+) -> list[NumericDiscrepancy]:
     """
     Detect when different perspectives report different numbers for the same metric.
-    
+
     Common discrepancies:
     - Crowd sizes at protests
     - Casualty counts
     - Financial figures
     - Percentages
-    
+
     Args:
         perspectives: List of narrative perspectives
         articles_by_perspective: Articles grouped by perspective
-        
+
     Returns:
         List of NumericDiscrepancy objects
     """
     import re
-    
+
     discrepancies = []
-    
+
     # Common patterns to look for
     patterns = {
         "crowd_size": [
@@ -1220,17 +1238,17 @@ def detect_numeric_discrepancies(
             r"(\d+(?:\.\d+)?)\s+percent",
         ],
     }
-    
+
     # Extract numbers from each perspective
     perspective_numbers = {}
-    
+
     for idx, (perspective, articles) in enumerate(zip(perspectives, articles_by_perspective)):
         numbers_by_category = {}
-        
+
         # Check all article titles
         for article in articles:
             title_lower = article.title.lower()
-            
+
             for category, pattern_list in patterns.items():
                 for pattern in pattern_list:
                     matches = re.findall(pattern, title_lower, re.IGNORECASE)
@@ -1239,27 +1257,27 @@ def detect_numeric_discrepancies(
                             numbers_by_category[category] = []
                         for match in matches:
                             # Clean the number
-                            num_str = match.replace(',', '')
+                            num_str = match.replace(",", "")
                             try:
                                 # Try to normalize to actual value
-                                if 'million' in title_lower and num_str in title_lower:
+                                if "million" in title_lower and num_str in title_lower:
                                     num_val = float(num_str) * 1_000_000
-                                elif 'thousand' in title_lower and num_str in title_lower:
+                                elif "thousand" in title_lower and num_str in title_lower:
                                     num_val = float(num_str) * 1_000
                                 else:
                                     num_val = float(num_str)
                                 numbers_by_category[category].append((num_val, match))
                             except ValueError:
                                 continue
-        
+
         perspective_numbers[idx] = numbers_by_category
-    
+
     # Compare numbers across perspectives
-    for category in patterns.keys():
+    for category in patterns:
         values_by_perspective = {}
-        
+
         for idx, numbers in perspective_numbers.items():
-            if category in numbers and numbers[category]:
+            if numbers.get(category):
                 # Take the largest number mentioned (often most prominent)
                 max_num, original_str = max(numbers[category], key=lambda x: x[0])
                 values_by_perspective[idx] = {
@@ -1267,17 +1285,17 @@ def detect_numeric_discrepancies(
                     "display": original_str,
                     "political_leaning": perspectives[idx].political_leaning,
                 }
-        
+
         # If at least 2 perspectives mention this metric, check for discrepancy
         if len(values_by_perspective) >= 2:
             values = [v["value"] for v in values_by_perspective.values()]
             max_val = max(values)
             min_val = min(values)
-            
+
             # Check if there's significant difference
             if min_val > 0:
                 ratio = max_val / min_val
-                
+
                 # Significant discrepancy if ratio > 2x
                 if ratio >= 2.0:
                     # Determine significance
@@ -1287,21 +1305,25 @@ def detect_numeric_discrepancies(
                         significance = "medium"
                     else:
                         significance = "low"
-                    
+
                     # Create display strings
                     display_by_perspective = {}
                     for idx, data in values_by_perspective.items():
                         leaning_label = ""
                         if data["political_leaning"]:
-                            leaning_map = {"left": "Liberal", "right": "Conservative", "center": "Center"}
+                            leaning_map = {
+                                "left": "Liberal",
+                                "right": "Conservative",
+                                "center": "Center",
+                            }
                             leaning_label = leaning_map.get(data["political_leaning"], "")
-                        
+
                         display_by_perspective[str(idx)] = {
                             "value": data["display"],
                             "leaning": data["political_leaning"] or "unknown",
                             "leaning_label": leaning_label,
                         }
-                    
+
                     # Create metric label
                     metric_labels = {
                         "crowd_size": "Crowd Size / Attendance",
@@ -1309,62 +1331,61 @@ def detect_numeric_discrepancies(
                         "financial": "Financial Figures",
                         "percentage": "Percentages",
                     }
-                    
+
                     discrepancy = NumericDiscrepancy(
                         metric=metric_labels.get(category, category),
                         values_by_perspective=display_by_perspective,
                         significance=significance,
                     )
                     discrepancies.append(discrepancy)
-    
+
     return discrepancies
 
 
-def calculate_keyword_overlap(perspectives: List[NarrativePerspective]) -> float:
+def calculate_keyword_overlap(perspectives: list[NarrativePerspective]) -> float:
     """
     Calculate how much perspectives' focus keywords overlap.
-    
+
     High overlap (> 40%) = same story, different words
     Low overlap (< 40%) = genuinely different angles
-    
+
     Args:
         perspectives: List of narrative perspectives
-        
+
     Returns:
         Overlap ratio 0-1 (0 = no overlap, 1 = identical)
     """
     if len(perspectives) < 2:
         return 1.0
-    
+
     # Get keyword sets for each perspective
     keyword_sets = [set(p.focus_keywords) for p in perspectives]
-    
+
     # Calculate pairwise Jaccard similarity
     overlaps = []
     for i in range(len(keyword_sets)):
         for j in range(i + 1, len(keyword_sets)):
             intersection = keyword_sets[i] & keyword_sets[j]
             union = keyword_sets[i] | keyword_sets[j]
-            
+
             if len(union) > 0:
                 overlap = len(intersection) / len(union)
                 overlaps.append(overlap)
-    
+
     # Return average overlap
     return float(np.mean(overlaps)) if overlaps else 0.0
 
 
 def classify_conflict_type(
-    perspectives: List[NarrativePerspective], 
-    numeric_discrepancies: List[NumericDiscrepancy]
+    perspectives: list[NarrativePerspective], numeric_discrepancies: list[NumericDiscrepancy]
 ) -> ConflictClassification:
     """
     Determine what KIND of conflict this is.
-    
+
     Args:
         perspectives: List of narrative perspectives
         numeric_discrepancies: List of numerical differences detected
-        
+
     Returns:
         ConflictClassification with type and confidence
     """
@@ -1376,24 +1397,24 @@ def classify_conflict_type(
                 conflict_type="numerical",
                 is_factual_dispute=True,
                 is_framing_difference=False,
-                confidence=0.9
+                confidence=0.9,
             )
-    
+
     # Check entity overlap - low overlap = factual dispute
     entity_sets = [set(p.key_entities) for p in perspectives]
     if len(entity_sets) >= 2:
         intersection = set.intersection(*entity_sets) if entity_sets else set()
         union = set.union(*entity_sets) if entity_sets else set()
         overlap = len(intersection) / len(union) if len(union) > 0 else 1.0
-        
+
         if overlap < 0.3:
             return ConflictClassification(
                 conflict_type="facts",
                 is_factual_dispute=True,
                 is_framing_difference=False,
-                confidence=0.7
+                confidence=0.7,
             )
-    
+
     # Check sentiment - different sentiment = framing
     sentiments = set(p.sentiment for p in perspectives)
     if len(sentiments) > 1:
@@ -1401,21 +1422,21 @@ def classify_conflict_type(
             conflict_type="framing",
             is_factual_dispute=False,
             is_framing_difference=True,
-            confidence=0.6
+            confidence=0.6,
         )
-    
+
     # Default to interpretation
     return ConflictClassification(
         conflict_type="interpretation",
         is_factual_dispute=False,
         is_framing_difference=True,
-        confidence=0.5
+        confidence=0.5,
     )
 
 
 def identify_key_difference(
-    perspectives: List[NarrativePerspective],
-) -> Tuple[str, str]:
+    perspectives: list[NarrativePerspective],
+) -> tuple[str, str]:
     """
     Determine what's different between perspective groups.
 
@@ -1446,9 +1467,7 @@ def identify_key_difference(
     # Check for keyword differences
     all_keyword_sets = [set(p.focus_keywords) for p in perspectives]
     if len(all_keyword_sets) > 1:
-        kw_intersection = (
-            set.intersection(*all_keyword_sets) if all_keyword_sets else set()
-        )
+        kw_intersection = set.intersection(*all_keyword_sets) if all_keyword_sets else set()
         kw_union = set.union(*all_keyword_sets) if all_keyword_sets else set()
         kw_overlap = len(kw_intersection) / len(kw_union) if len(kw_union) > 0 else 1.0
 
@@ -1461,34 +1480,34 @@ def identify_key_difference(
     return "interpretation", "Sources provide different interpretations of the same facts"
 
 
-def has_perspective_diversity(perspectives: List[NarrativePerspective]) -> bool:
+def has_perspective_diversity(perspectives: list[NarrativePerspective]) -> bool:
     """
     Check if perspectives span different political leanings.
-    
+
     Args:
         perspectives: List of narrative perspectives
-        
+
     Returns:
         True if at least 2 perspectives with different political leanings exist
     """
     if len(perspectives) < 2:
         return False
-    
+
     leanings = set()
     for p in perspectives:
         if p.political_leaning:
             leanings.add(p.political_leaning)
-    
+
     # Need at least 2 different leanings
     return len(leanings) >= 2
 
 
 def generate_detailed_conflict_explanation(
-    perspectives: List[NarrativePerspective],
+    perspectives: list[NarrativePerspective],
     event_summary: str,
-    articles: List[Article],
-    importance_score: Optional[float] = None
-) -> Optional[str]:
+    articles: list[Article],
+    importance_score: float | None = None,
+) -> str | None:
     """
     Use LLM to generate specific explanation of narrative differences.
 
@@ -1508,39 +1527,42 @@ def generate_detailed_conflict_explanation(
         1-2 sentence explanation of how sources differ, or None if generation fails or event unimportant
     """
     import logging
+
     logger = logging.getLogger(__name__)
 
     # OPTIMIZATION: Skip LLM calls for low-importance events
     if importance_score is not None and importance_score < 60:
-        logger.debug(f"Skipping LLM explanation for low-importance event (score: {importance_score})")
+        logger.debug(
+            f"Skipping LLM explanation for low-importance event (score: {importance_score})"
+        )
         return None
-    
+
     # Check if LLM explanations are disabled
     if os.getenv("DISABLE_LLM_EXPLANATIONS", "").lower() == "true":
         logger.info("LLM explanations disabled via environment variable")
         return None
-    
+
     try:
         logger.info(f"Generating LLM explanation for event: {event_summary[:100]}")
-        
+
         client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-        
+
         # Build perspective summary for LLM
         perspective_descriptions = []
         for p in perspectives:
             leaning_label = {
-                'left': 'Liberal/left-leaning',
-                'right': 'Conservative/right-leaning',
-                'center': 'Center/neutral'
-            }.get(p.political_leaning, 'Unknown')
-            
+                "left": "Liberal/left-leaning",
+                "right": "Conservative/right-leaning",
+                "center": "Center/neutral",
+            }.get(p.political_leaning, "Unknown")
+
             perspective_descriptions.append(
                 f"{leaning_label} sources ({', '.join(p.sources[:3])}): "
                 f"Title: '{p.representative_title}', "
                 f"Sentiment: {p.sentiment}, "
                 f"Key focus: {', '.join(p.focus_keywords[:5])}"
             )
-        
+
         prompt = f"""Analyze how different political perspectives cover this news event differently.
 
 Event: {event_summary}
@@ -1557,25 +1579,26 @@ Keep it factual, neutral, and specific. Avoid generic statements."""
         response = client.chat.completions.create(
             model="gpt-4o-mini",  # Cheaper and faster
             messages=[
-                {"role": "system", "content": "You are an expert media analyst identifying narrative differences across political perspectives."},
-                {"role": "user", "content": prompt}
+                {
+                    "role": "system",
+                    "content": "You are an expert media analyst identifying narrative differences across political perspectives.",
+                },
+                {"role": "user", "content": prompt},
             ],
             temperature=0.3,
-            max_tokens=150
+            max_tokens=150,
         )
-        
+
         explanation = response.choices[0].message.content.strip()
-        
+
         # Validate response quality
         if len(explanation) < 30 or "I cannot" in explanation:
             logger.warning(f"LLM explanation too short or refused: {explanation}")
             return None
-        
+
         logger.info(f"LLM explanation generated successfully: {explanation[:100]}...")
         return explanation
-        
+
     except Exception as e:
         logger.warning(f"LLM explanation generation failed: {e}. Using generic fallback.")
         return None
-
-

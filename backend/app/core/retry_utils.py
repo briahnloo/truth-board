@@ -9,7 +9,8 @@ Provides robust retry mechanisms for network operations and API calls with:
 
 import random
 import time
-from typing import Callable, List, Optional, Type, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
 from loguru import logger
 
@@ -114,7 +115,7 @@ def is_transient_error(error: Exception) -> bool:
 def retry_with_backoff(
     func: Callable[..., T],
     *args,
-    config: Optional[RetryConfig] = None,
+    config: RetryConfig | None = None,
     operation_name: str = "operation",
     **kwargs,
 ) -> T:
@@ -167,19 +168,19 @@ def retry_with_backoff(
                     delay = config.get_delay(attempt)
                     logger.warning(
                         f"{operation_name}: Transient error on attempt {attempt + 1}, "
-                        f"retrying in {delay:.1f}s: {type(e).__name__}: {str(e)}"
+                        f"retrying in {delay:.1f}s: {type(e).__name__}: {e!s}"
                     )
                     time.sleep(delay)
                 else:
                     logger.error(
                         f"{operation_name}: Permanent error (not retrying): "
-                        f"{type(e).__name__}: {str(e)}"
+                        f"{type(e).__name__}: {e!s}"
                     )
                     raise
             else:
                 logger.error(
                     f"{operation_name}: Failed after {config.max_attempts} attempts: "
-                    f"{type(e).__name__}: {str(e)}"
+                    f"{type(e).__name__}: {e!s}"
                 )
 
     # All retries exhausted
@@ -195,7 +196,7 @@ class RetryableOperation:
     def __init__(
         self,
         operation_name: str,
-        config: Optional[RetryConfig] = None,
+        config: RetryConfig | None = None,
     ):
         """
         Initialize retry-able operation context.
@@ -208,7 +209,7 @@ class RetryableOperation:
         self.config = config or RetryConfig()
         self.attempt = 0
         self.start_time = None
-        self.errors: List[tuple] = []
+        self.errors: list[tuple] = []
 
     def __enter__(self):
         """Enter context manager"""
@@ -236,7 +237,7 @@ class RetryableOperation:
             error_type = "permanent" if not is_transient else "transient (out of retries)"
             logger.error(
                 f"{self.operation_name}: {error_type} error after {self.attempt} attempts: "
-                f"{exc_type.__name__}: {str(exc_val)}"
+                f"{exc_type.__name__}: {exc_val!s}"
             )
             return False  # Re-raise the exception
 
@@ -245,7 +246,7 @@ class RetryableOperation:
         logger.warning(
             f"{self.operation_name}: Transient error, retrying in {delay:.1f}s "
             f"(attempt {self.attempt}/{self.config.max_attempts}): "
-            f"{exc_type.__name__}: {str(exc_val)}"
+            f"{exc_type.__name__}: {exc_val!s}"
         )
         time.sleep(delay)
         return True  # Suppress exception

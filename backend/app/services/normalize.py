@@ -1,17 +1,15 @@
 """Article normalization and deduplication"""
 
 import json
-from dataclasses import asdict
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 from urllib.parse import urlparse
 
-import spacy
-from app.config import settings
-from app.models import Article
 from sqlalchemy.orm import Session
-from app.services.service_registry import get_nlp_model, get_fact_checker
+
+from app.models import Article
 from app.services.country_mapping import get_source_metadata
+from app.services.service_registry import get_nlp_model
 
 
 def get_nlp():
@@ -35,7 +33,7 @@ def detect_language(text: str) -> str:
     return "en" if ascii_ratio > 0.8 else "unknown"
 
 
-def extract_entities(text: str) -> List[str]:
+def extract_entities(text: str) -> list[str]:
     """
     Extract named entities from text using spaCy.
 
@@ -65,7 +63,7 @@ def extract_entities(text: str) -> List[str]:
         return []
 
 
-def extract_entities_batch(texts: List[str]) -> List[List[str]]:
+def extract_entities_batch(texts: list[str]) -> list[list[str]]:
     """
     Extract named entities from multiple texts efficiently using nlp.pipe().
 
@@ -108,11 +106,11 @@ def normalize_url(url: str) -> str:
     Removes tracking parameters and normalizes format.
     """
     try:
-        parsed = urlparse(url)
+        urlparse(url)  # raises on a malformed URL
         # Remove common tracking params
         # For MVP, just use the URL as-is (unique constraint handles duplicates)
         return url.strip()
-    except:
+    except Exception:
         return url
 
 
@@ -134,7 +132,7 @@ def calculate_title_similarity(title1: str, title2: str) -> float:
     return len(intersection) / len(union) if union else 0.0
 
 
-def is_duplicate(article: Dict[str, Any], db: Session) -> bool:
+def is_duplicate(article: dict[str, Any], db: Session) -> bool:
     """
     Check if article is a duplicate.
 
@@ -158,7 +156,7 @@ def is_duplicate(article: Dict[str, Any], db: Session) -> bool:
     return False
 
 
-def normalize_and_store(articles: List[Dict[str, Any]], db: Session) -> tuple[int, int]:
+def normalize_and_store(articles: list[dict[str, Any]], db: Session) -> tuple[int, int]:
     """
     Normalize articles and store in database.
 
@@ -222,10 +220,9 @@ def normalize_and_store(articles: List[Dict[str, Any]], db: Session) -> tuple[in
         # Collect for batch processing
         articles_to_store.append(article_data)
         texts_for_batch.append(text)
-        metadata_list.append({
-            'source': article_data.get("source", "unknown"),
-            'language': language
-        })
+        metadata_list.append(
+            {"source": article_data.get("source", "unknown"), "language": language}
+        )
 
     # Batch extract entities (OPTIMIZATION: 50% faster, 30% less memory)
     if texts_for_batch:
@@ -236,17 +233,17 @@ def normalize_and_store(articles: List[Dict[str, Any]], db: Session) -> tuple[in
     # Store articles with pre-extracted entities
     for article_data, entities, metadata in zip(articles_to_store, all_entities, metadata_list):
         # Extract country and region from source domain
-        source_metadata = get_source_metadata(metadata['source'])
+        source_metadata = get_source_metadata(metadata["source"])
         source_country = source_metadata.get("country")
         source_region = source_metadata.get("region")
 
         # Create article model
         article = Article(
-            source=metadata['source'],
+            source=metadata["source"],
             title=article_data["title"][:1000],  # Limit length
             url=normalize_url(article_data["url"]),
             timestamp=article_data.get("timestamp", datetime.utcnow()),
-            language=metadata['language'],
+            language=metadata["language"],
             summary=article_data.get("summary", "")[:1000],
             text_snippet=article_data.get("summary", "")[:500],
             entities_json=json.dumps(entities),

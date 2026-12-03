@@ -137,15 +137,16 @@ class TestSparseKNNClustering:
 
         # Create embeddings with one clearly representative
         np.random.seed(42)
-        # Center point (most similar to others)
-        center = np.array([0, 0])
-        # Cluster around center
-        embeddings = np.array([
-            center,
-            [0.1, 0.1],
-            [0.1, -0.1],
-            [-0.1, 0.1],
-        ])
+        # Anchor is chosen by cosine similarity, so the cluster has to sit away
+        # from the origin. The first vector points along the cluster's mean direction.
+        embeddings = np.array(
+            [
+                [1.0, 1.0],
+                [1.2, 0.8],
+                [0.8, 1.2],
+                [1.1, 0.9],
+            ]
+        )
 
         indices = [0, 1, 2, 3]
         anchor_idx = get_cluster_anchor(embeddings, indices)
@@ -159,12 +160,13 @@ class TestSparseKNNClustering:
 
         np.random.seed(42)
 
-        # Create existing cluster embeddings
-        existing = np.random.normal(loc=[0, 0], scale=0.1, size=(10, 384))
+        # One topic direction; the existing cluster and the similar articles sit near
+        # it, the different articles point the opposite way.
+        topic = np.random.normal(size=384)
+        existing = topic + np.random.normal(scale=0.1, size=(10, 384))
 
-        # Create new embeddings (some similar, some different)
-        similar = np.random.normal(loc=[0, 0], scale=0.1, size=(5, 384))
-        different = np.random.normal(loc=[10, 10], scale=0.1, size=(5, 384))
+        similar = topic + np.random.normal(scale=0.1, size=(5, 384))
+        different = -topic + np.random.normal(scale=0.1, size=(5, 384))
         new_embeddings = np.vstack([similar, different])
 
         # Simple clusters dict
@@ -172,10 +174,7 @@ class TestSparseKNNClustering:
 
         # Match
         labels = match_articles_to_existing_clusters(
-            new_embeddings,
-            existing,
-            existing_clusters,
-            similarity_threshold=0.5
+            new_embeddings, existing, existing_clusters, similarity_threshold=0.5
         )
 
         # Should have assigned some to cluster 0, rest as noise
@@ -190,7 +189,11 @@ class TestEmbeddingCacheLRU:
 
     def test_cache_basic_storage_retrieval(self):
         """Test basic cache store and retrieve"""
-        from app.services.embedding_cache import cache_embeddings, get_cached_embeddings, clear_cache
+        from app.services.embedding_cache import (
+            cache_embeddings,
+            get_cached_embeddings,
+            clear_cache,
+        )
 
         clear_cache()
 
@@ -235,6 +238,7 @@ class TestEmbeddingCacheLRU:
         stats = cache_embeddings.__module__
         # Import to get stats
         from app.services.embedding_cache import get_cache_stats
+
         stats = get_cache_stats()
 
         # Cache should not exceed max size
@@ -405,7 +409,7 @@ class TestMemorySavings:
         embedding_dim = 384
 
         # Full DBSCAN distance matrix: O(n²)
-        dbscan_matrix_elements = n_articles ** 2
+        dbscan_matrix_elements = n_articles**2
         # Each element is ~8 bytes (float64)
         dbscan_memory_mb = (dbscan_matrix_elements * 8) / (1024 * 1024)
 

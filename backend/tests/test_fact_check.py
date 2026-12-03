@@ -89,4 +89,3 @@ def test_fact_check_flag_structure():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
-

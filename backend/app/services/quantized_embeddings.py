@@ -10,9 +10,8 @@ OPTIMIZATION: Model quantization + float16 storage
 """
 
 import numpy as np
-from typing import Tuple, List
-from loguru import logger
 import torch
+from loguru import logger
 
 
 class QuantizedEmbeddingModel:
@@ -39,13 +38,13 @@ class QuantizedEmbeddingModel:
 
             # Load with INT8 quantization (bitsandbytes)
             self.model = SentenceTransformer(
-                self.model_name,
-                device="cuda" if torch.cuda.is_available() else "cpu"
+                self.model_name, device="cuda" if torch.cuda.is_available() else "cpu"
             )
 
             # Apply INT8 quantization if bitsandbytes available
             try:
-                from bitsandbytes.nn import Int8Params
+                from bitsandbytes.nn import Int8Params  # noqa: F401  availability check
+
                 logger.info("Applying INT8 quantization via bitsandbytes")
                 self._quantize_to_int8()
             except ImportError:
@@ -62,7 +61,6 @@ class QuantizedEmbeddingModel:
         """Quantize model weights to INT8 using bitsandbytes"""
         try:
             import bitsandbytes as bnb
-            from bitsandbytes.nn import Int8Params
 
             for module in self.model.modules():
                 for name, param in module.named_parameters():
@@ -71,9 +69,7 @@ class QuantizedEmbeddingModel:
                         if "weight" in name and param.dtype == torch.float32:
                             # Create INT8 quantized parameter
                             param_q = bnb.nn.Int8Params(
-                                param.data,
-                                has_fp16_weights=False,
-                                requires_grad=False
+                                param.data, has_fp16_weights=False, requires_grad=False
                             )
                             setattr(module, name, param_q)
 
@@ -83,10 +79,10 @@ class QuantizedEmbeddingModel:
 
     def encode(
         self,
-        texts: List[str],
+        texts: list[str],
         batch_size: int = 32,
         convert_to_float16: bool = True,
-        show_progress_bar: bool = False
+        show_progress_bar: bool = False,
     ) -> np.ndarray:
         """
         Encode texts to embeddings as float16.
@@ -110,7 +106,7 @@ class QuantizedEmbeddingModel:
         # Convert to float16 to save 50% memory
         if convert_to_float16:
             embeddings = embeddings.astype(np.float16)
-            logger.debug(f"Converted embeddings to float16 (saved 50% storage)")
+            logger.debug("Converted embeddings to float16 (saved 50% storage)")
 
         return embeddings
 
@@ -127,10 +123,8 @@ class EmbeddingQualityBenchmark:
 
     @staticmethod
     def benchmark_similarity_accuracy(
-        embeddings_full: np.ndarray,
-        embeddings_quantized: np.ndarray,
-        n_pairs: int = 1000
-    ) -> Tuple[float, float]:
+        embeddings_full: np.ndarray, embeddings_quantized: np.ndarray, n_pairs: int = 1000
+    ) -> tuple[float, float]:
         """
         Compare similarity scores between full and quantized embeddings.
 
@@ -159,16 +153,12 @@ class EmbeddingQualityBenchmark:
 
         for i, j in indices:
             # Full precision similarity
-            sim_full = float(cosine_similarity(
-                [embeddings_full[i]],
-                [embeddings_full[j]]
-            )[0, 0])
+            sim_full = float(cosine_similarity([embeddings_full[i]], [embeddings_full[j]])[0, 0])
 
             # Quantized similarity
-            sim_quantized = float(cosine_similarity(
-                [embeddings_quantized[i]],
-                [embeddings_quantized[j]]
-            )[0, 0])
+            sim_quantized = float(
+                cosine_similarity([embeddings_quantized[i]], [embeddings_quantized[j]])[0, 0]
+            )
 
             # Relative error
             error = abs(sim_full - sim_quantized) / (abs(sim_full) + 1e-10)
@@ -185,9 +175,8 @@ class EmbeddingQualityBenchmark:
 
     @staticmethod
     def benchmark_clustering_stability(
-        embeddings_full: np.ndarray,
-        embeddings_quantized: np.ndarray
-    ) -> Tuple[float, float]:
+        embeddings_full: np.ndarray, embeddings_quantized: np.ndarray
+    ) -> tuple[float, float]:
         """
         Test if quantization affects clustering results.
 
@@ -221,10 +210,7 @@ class EmbeddingQualityBenchmark:
         return score_full, score_quantized, match
 
 
-def quantize_embedding_array(
-    embeddings: np.ndarray,
-    to_float16: bool = True
-) -> np.ndarray:
+def quantize_embedding_array(embeddings: np.ndarray, to_float16: bool = True) -> np.ndarray:
     """
     Convert embedding array to lower precision.
 
@@ -240,9 +226,7 @@ def quantize_embedding_array(
     return embeddings
 
 
-def dequantize_embedding_array(
-    embeddings: np.ndarray
-) -> np.ndarray:
+def dequantize_embedding_array(embeddings: np.ndarray) -> np.ndarray:
     """
     Convert embedding array back to float32 for similarity calculations.
 

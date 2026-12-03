@@ -1,3 +1,5 @@
+import json
+
 """Tests for narrative coherence calculation"""
 
 import numpy as np
@@ -12,15 +14,17 @@ from app.services.coherence import (
 )
 
 
-def create_article(title: str, summary: str = "", entities: list = None) -> Article:
+def create_article(
+    title: str, summary: str = "", entities: list = None, source: str = "test.com"
+) -> Article:
     """Helper to create test articles"""
     article = Article(
-        source="test.com",
+        source=source,
         title=title,
         url=f"http://test.com/{title.replace(' ', '-')}",
         timestamp="2024-01-01T00:00:00",
         summary=summary,
-        entities_json=str(entities) if entities else None,
+        entities_json=json.dumps(entities) if entities else None,
     )
     return article
 
@@ -35,7 +39,7 @@ def test_perfect_coherence():
     # Identical embeddings (cosine similarity = 1.0)
     embeddings = np.array([[1.0, 0.0, 0.0]] * 3)
 
-    score, severity = calculate_narrative_coherence(articles, embeddings)
+    score, severity, _ = calculate_narrative_coherence(articles, embeddings)
 
     assert score >= 95.0
     assert severity == "none"
@@ -44,14 +48,17 @@ def test_perfect_coherence():
 def test_conflicting_narratives():
     """Very different articles should have low coherence"""
     articles = [
-        create_article("Earthquake hits coast", "Natural disaster reported"),
-        create_article("Nothing unusual today", "All calm and quiet"),
-        create_article("Festival celebration ongoing", "Joyful gathering"),
+        # Conflicts are only flagged when coverage spans left and right outlets
+        create_article(
+            "Earthquake hits coast", "Natural disaster reported", source="theguardian.com"
+        ),
+        create_article("Nothing unusual today", "All calm and quiet", source="foxnews.com"),
+        create_article("Festival celebration ongoing", "Joyful gathering", source="rss.cnn.com"),
     ]
     # Orthogonal embeddings (completely different)
     embeddings = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
 
-    score, severity = calculate_narrative_coherence(articles, embeddings)
+    score, severity, _ = calculate_narrative_coherence(articles, embeddings)
 
     assert score < 40.0
     assert severity in ["medium", "high"]
@@ -66,7 +73,7 @@ def test_moderate_disagreement():
     # Somewhat similar embeddings (cosine similarity ~ 0.7-0.8)
     embeddings = np.array([[1.0, 0.8, 0.0], [0.8, 1.0, 0.0]])
 
-    score, severity = calculate_narrative_coherence(articles, embeddings)
+    score, severity, _ = calculate_narrative_coherence(articles, embeddings)
 
     assert 50.0 < score < 90.0
     assert severity in ["none", "low"]
@@ -77,7 +84,7 @@ def test_single_article():
     articles = [create_article("Test title", "Test summary")]
     embeddings = np.array([[1.0, 0.0, 0.0]])
 
-    score, severity = calculate_narrative_coherence(articles, embeddings)
+    score, severity, _ = calculate_narrative_coherence(articles, embeddings)
 
     assert score == 100.0
     assert severity == "none"
@@ -151,13 +158,13 @@ def test_title_consistency_different():
 
 def test_determine_conflict_severity():
     """Test severity classification"""
+    assert determine_conflict_severity(95.0) == "none"
     assert determine_conflict_severity(90.0) == "none"
-    assert determine_conflict_severity(80.0) == "none"
+    assert determine_conflict_severity(80.0) == "low"
     assert determine_conflict_severity(70.0) == "low"
-    assert determine_conflict_severity(60.0) == "low"
+    assert determine_conflict_severity(60.0) == "medium"
     assert determine_conflict_severity(50.0) == "medium"
-    assert determine_conflict_severity(40.0) == "medium"
-    assert determine_conflict_severity(30.0) == "high"
+    assert determine_conflict_severity(40.0) == "high"
     assert determine_conflict_severity(10.0) == "high"
 
 
@@ -170,7 +177,7 @@ def test_coherence_weights():
     # Embeddings with similarity 0.5
     embeddings = np.array([[1.0, 0.0], [0.5, 0.866]])
 
-    score, _ = calculate_narrative_coherence(articles, embeddings)
+    score, _, _ = calculate_narrative_coherence(articles, embeddings)
 
     # Score should be a weighted sum: embedding(60%) + entity(25%) + title(15%)
     # With these inputs, it should be between 0-100
@@ -182,10 +189,8 @@ def test_edge_case_empty_embeddings():
     articles = [create_article("Test", "Test")]
     embeddings = np.array([[1.0, 0.0]])
 
-    score, severity = calculate_narrative_coherence(articles, embeddings)
+    score, severity, _ = calculate_narrative_coherence(articles, embeddings)
 
     # Single article = no conflict
     assert score == 100.0
     assert severity == "none"
-
-

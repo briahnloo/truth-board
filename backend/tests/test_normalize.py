@@ -32,7 +32,7 @@ def test_title_similarity_high():
     title1 = "Major earthquake strikes California coast"
     title2 = "Earthquake strikes California coast"
     similarity = calculate_title_similarity(title1, title2)
-    assert similarity > 0.8
+    assert similarity >= 0.8  # 4 of 5 words shared
 
 
 def test_title_similarity_low():

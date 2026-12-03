@@ -36,7 +36,7 @@ def migrate():
             ))
             print("Created idx_events_importance_tier")
         except Exception as e:
-            print(f" idx_events_importance_tier: {e}")
+            print(f"idx_events_importance_tier: {e}")
 
         # Index 2: Articles by source and ingestion time
         # Used by: Finding latest articles from a source
@@ -47,7 +47,7 @@ def migrate():
             ))
             print("Created idx_articles_source_ingested")
         except Exception as e:
-            print(f" idx_articles_source_ingested: {e}")
+            print(f"idx_articles_source_ingested: {e}")
 
         # Index 3: Articles by country and ingestion time
         # Used by: International coverage analysis
@@ -58,7 +58,7 @@ def migrate():
             ))
             print("Created idx_articles_country_ingested")
         except Exception as e:
-            print(f" idx_articles_country_ingested: {e}")
+            print(f"idx_articles_country_ingested: {e}")
 
         # Index 4: Articles by cluster_id and timestamp
         # Used by: Fetching articles for an event (N+1 bottleneck)
@@ -69,7 +69,7 @@ def migrate():
             ))
             print("Created idx_articles_cluster_timestamp")
         except Exception as e:
-            print(f" idx_articles_cluster_timestamp: {e}")
+            print(f"idx_articles_cluster_timestamp: {e}")
 
         # Index 5: Articles by fact-check status and ingestion time
         # Used by: Finding pending fact-checks (async processing)
@@ -80,7 +80,7 @@ def migrate():
             ))
             print("Created idx_articles_factcheck_status")
         except Exception as e:
-            print(f" idx_articles_factcheck_status: {e}")
+            print(f"idx_articles_factcheck_status: {e}")
 
         # Index 6: Events by category and importance
         # Used by: Category-based filtering and sorting
@@ -91,7 +91,7 @@ def migrate():
             ))
             print("Created idx_events_category_importance")
         except Exception as e:
-            print(f" idx_events_category_importance: {e}")
+            print(f"idx_events_category_importance: {e}")
 
         # Index 7: Events by creation time (for pagination)
         # Used by: Recent events listing
@@ -102,7 +102,7 @@ def migrate():
             ))
             print("Created idx_events_created_at")
         except Exception as e:
-            print(f" idx_events_created_at: {e}")
+            print(f"idx_events_created_at: {e}")
 
         # Commit the transaction
         conn.commit()

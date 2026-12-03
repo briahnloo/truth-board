@@ -1,14 +1,14 @@
 """NGO and Government data source fetchers"""
 
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 
 import feedparser
 import requests
 from loguru import logger
 
 
-def fetch_reliefweb() -> List[Dict[str, Any]]:
+def fetch_reliefweb() -> list[dict[str, Any]]:
     """Fetch humanitarian reports from ReliefWeb API"""
     articles = []
 
@@ -33,7 +33,7 @@ def fetch_reliefweb() -> List[Dict[str, Any]]:
                 date_str = fields.get("date", {}).get("created", "")
                 try:
                     timestamp = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
-                except:
+                except Exception:
                     timestamp = datetime.utcnow()
 
                 articles.append(
@@ -54,7 +54,7 @@ def fetch_reliefweb() -> List[Dict[str, Any]]:
     return articles
 
 
-def fetch_usgs_earthquakes() -> List[Dict[str, Any]]:
+def fetch_usgs_earthquakes() -> list[dict[str, Any]]:
     """Fetch real-time earthquake data from USGS"""
     articles = []
 
@@ -102,7 +102,7 @@ def fetch_usgs_earthquakes() -> List[Dict[str, Any]]:
     return articles
 
 
-def fetch_who_don() -> List[Dict[str, Any]]:
+def fetch_who_don() -> list[dict[str, Any]]:
     """Fetch WHO Disease Outbreak News"""
     articles = []
 
@@ -141,7 +141,7 @@ def fetch_who_don() -> List[Dict[str, Any]]:
     return articles
 
 
-def fetch_nasa_firms() -> List[Dict[str, Any]]:
+def fetch_nasa_firms() -> list[dict[str, Any]]:
     """
     Fetch NASA FIRMS wildfire alerts.
     Note: Requires free MAP_KEY from https://firms.modaps.eosdis.nasa.gov/api/
@@ -183,7 +183,7 @@ def fetch_nasa_firms() -> List[Dict[str, Any]]:
     return articles
 
 
-def fetch_un_ocha() -> List[Dict[str, Any]]:
+def fetch_un_ocha() -> list[dict[str, Any]]:
     """Fetch UN OCHA humanitarian data"""
     articles = []
 
@@ -207,7 +207,7 @@ def fetch_un_ocha() -> List[Dict[str, Any]]:
                 updated = package.get("metadata_modified", "")
                 try:
                     timestamp = datetime.fromisoformat(updated.replace("Z", "+00:00"))
-                except:
+                except Exception:
                     timestamp = datetime.utcnow()
 
                 # Get location
@@ -235,7 +235,7 @@ def fetch_un_ocha() -> List[Dict[str, Any]]:
     return articles
 
 
-def fetch_all_ngo_gov() -> List[Dict[str, Any]]:
+def fetch_all_ngo_gov() -> list[dict[str, Any]]:
     """Fetch from all NGO/Gov sources"""
     articles = []
 

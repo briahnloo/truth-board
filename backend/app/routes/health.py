@@ -1,13 +1,14 @@
 """Health check endpoint"""
 
-from datetime import datetime
+from datetime import UTC
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from app.db import check_db_health, get_db
 from app.models import Article, Event
 from app.schemas import HealthResponse
-from fastapi import APIRouter, Depends
-from sqlalchemy import func
-from sqlalchemy.orm import Session
 
 router = APIRouter()
 
@@ -38,9 +39,9 @@ async def health_check(db: Session = Depends(get_db)):
 
         # BUGFIX: Ensure timezone-aware datetime for proper frontend parsing
         if worker_last_run:
-            from datetime import timezone
+
             if worker_last_run.tzinfo is None:
-                worker_last_run = worker_last_run.replace(tzinfo=timezone.utc)
+                worker_last_run = worker_last_run.replace(tzinfo=UTC)
 
         if db_status == "disconnected":
             status = "unhealthy"
@@ -94,23 +95,20 @@ async def trigger_ingestion(db: Session = Depends(get_db)):
     """
     try:
         from app.workers.scheduler import run_ingestion_pipeline
-        
+
         # Run the ingestion pipeline
         run_ingestion_pipeline()
-        
+
         # Get updated counts
         total_events = db.query(func.count(Event.id)).scalar() or 0
         total_articles = db.query(func.count(Article.id)).scalar() or 0
-        
+
         return {
             "status": "success",
             "message": "Ingestion pipeline completed",
             "total_events": total_events,
-            "total_articles": total_articles
+            "total_articles": total_articles,
         }
-        
+
     except Exception as e:
-        return {
-            "status": "error",
-            "message": f"Ingestion failed: {str(e)}"
-        }
+        return {"status": "error", "message": f"Ingestion failed: {e!s}"}

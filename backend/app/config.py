@@ -1,7 +1,5 @@
 """Configuration management"""
 
-from typing import List
-
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,7 +12,7 @@ class Settings(BaseSettings):
     # Database (supports both SQLite and PostgreSQL)
     database_url: str = Field(
         default="sqlite:///./data/app.db",
-        description="Database connection URL. Use postgresql:// for production."
+        description="Database connection URL. Use postgresql:// for production.",
     )
 
     # API Keys (optional)
@@ -26,10 +24,13 @@ class Settings(BaseSettings):
     discord_webhook_url: str = ""
 
     # CORS - just use a simple list with a default
-    allowed_origins_str: str = Field(default="http://localhost:3000,http://localhost:3001,https://groundtruth-sage.vercel.app", alias="ALLOWED_ORIGINS")
+    allowed_origins_str: str = Field(
+        default="http://localhost:3000,http://localhost:3001,https://groundtruth-sage.vercel.app",
+        alias="ALLOWED_ORIGINS",
+    )
 
     @property
-    def allowed_origins(self) -> List[str]:
+    def allowed_origins(self) -> list[str]:
         """Parse allowed origins from comma-separated string"""
         return [origin.strip() for origin in self.allowed_origins_str.split(",")]
 
@@ -90,7 +91,7 @@ class Settings(BaseSettings):
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
     # Official sources (for evidence scoring)
-    official_sources: List[str] = [
+    official_sources: list[str] = [
         "usgs.gov",
         "who.int",
         "nasa.gov",

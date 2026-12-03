@@ -8,8 +8,9 @@ OPTIMIZATION: Reduces peak memory from 6-8GB to 4GB+ through strategic cleanup
 """
 
 import gc
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Generator, Optional
+
 from loguru import logger
 from sqlalchemy.orm import Session
 
@@ -31,14 +32,12 @@ def clear_session_cache(db: Session) -> None:
         db.expunge_all()
         gc.collect()
     except Exception as e:
-        logger.warning(f"Failed to clear session cache: {type(e).__name__}: {str(e)}")
+        logger.warning(f"Failed to clear session cache: {type(e).__name__}: {e!s}")
 
 
 @contextmanager
 def memory_safe_processing(
-    db: Session,
-    cleanup_interval: int = 10,
-    description: str = ""
+    db: Session, cleanup_interval: int = 10, description: str = ""
 ) -> Generator[None, None, None]:
     """
     Context manager for memory-safe batch processing.
@@ -67,6 +66,7 @@ def memory_safe_processing(
                 cleanup.mark_processed()
             # Automatically cleaned up on context exit
     """
+
     class MemorySafeContext:
         def __init__(self, db: Session, interval: int, desc: str):
             self.db = db
@@ -99,6 +99,7 @@ class MemoryProfiler:
         """Get current process memory usage in MB"""
         try:
             import psutil
+
             process = psutil.Process()
             return process.memory_info().rss / 1024 / 1024
         except ImportError:

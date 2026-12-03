@@ -1,7 +1,7 @@
 """RSS/Atom feed fetcher"""
 
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 from urllib.parse import urlparse
 
 import feedparser
@@ -44,7 +44,7 @@ RSS_FEEDS = [
 ]
 
 
-def fetch_rss_articles() -> List[Dict[str, Any]]:
+def fetch_rss_articles() -> list[dict[str, Any]]:
     """
     Fetch articles from all RSS feeds with per-feed timeouts.
 
@@ -52,9 +52,10 @@ def fetch_rss_articles() -> List[Dict[str, Any]]:
         List of article dictionaries with keys: title, url, source, timestamp, summary
     """
     import threading
+
     articles = []
 
-    def fetch_single_feed(feed_url: str, results: List[Dict[str, Any]]):
+    def fetch_single_feed(feed_url: str, results: list[dict[str, Any]]):
         """Fetch a single RSS feed with timeout protection"""
         try:
             # feedparser.parse() has no built-in timeout, use threading timeout
@@ -68,9 +69,8 @@ def fetch_rss_articles() -> List[Dict[str, Any]]:
             try:
                 source = urlparse(feed_url).netloc
                 # Clean up www. prefix
-                if source.startswith("www."):
-                    source = source[4:]
-            except:
+                source = source.removeprefix("www.")
+            except Exception:
                 source = "unknown"
 
             for entry in feed.entries[:50]:  # Limit to 50 per feed
@@ -104,7 +104,6 @@ def fetch_rss_articles() -> List[Dict[str, Any]]:
 
     # Fetch all feeds in parallel with timeout per feed (10 seconds)
     threads = []
-    results_lock = threading.Lock()
 
     for feed_url in RSS_FEEDS:
         thread = threading.Thread(target=fetch_single_feed, args=(feed_url, articles), daemon=True)

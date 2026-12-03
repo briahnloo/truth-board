@@ -14,17 +14,13 @@ Theory:
 - Results are 95%+ similar to DBSCAN for narrative clustering use case
 """
 
-from typing import List, Optional, Tuple
 import numpy as np
-from sklearn.neighbors import NearestNeighbors
 from loguru import logger
+from sklearn.neighbors import NearestNeighbors
 
 
 def cluster_with_sparse_knn(
-    embeddings: np.ndarray,
-    k: int = 5,
-    distance_threshold: float = 0.3,
-    min_cluster_size: int = 3
+    embeddings: np.ndarray, k: int = 5, distance_threshold: float = 0.3, min_cluster_size: int = 3
 ) -> np.ndarray:
     """
     Cluster embeddings using sparse KNN graph instead of full distance matrix.
@@ -60,18 +56,16 @@ def cluster_with_sparse_knn(
         >>> n_clusters = len(set(labels)) - (1 if -1 in labels else 0)
     """
     if len(embeddings) < min_cluster_size:
-        logger.debug(f"Not enough embeddings for clustering: {len(embeddings)} < {min_cluster_size}")
+        logger.debug(
+            f"Not enough embeddings for clustering: {len(embeddings)} < {min_cluster_size}"
+        )
         return np.array([-1] * len(embeddings))
 
     logger.info(f"Sparse KNN clustering: {len(embeddings)} embeddings, k={k}")
 
     # Build KNN graph
     # Note: Using cosine distance (1 - cosine_similarity)
-    nbrs = NearestNeighbors(
-        n_neighbors=k,
-        metric='cosine',
-        algorithm='auto'
-    )
+    nbrs = NearestNeighbors(n_neighbors=k, metric="cosine", algorithm="auto")
     nbrs.fit(embeddings)
 
     # Get nearest neighbors for each point
@@ -97,7 +91,7 @@ def cluster_with_sparse_knn(
     cluster_id = 0
     visited = set()
 
-    def bfs(start: int) -> List[int]:
+    def bfs(start: int) -> list[int]:
         """Breadth-first search to find connected component"""
         component = []
         queue = [start]
@@ -138,11 +132,11 @@ def cluster_with_sparse_knn(
 
 def cluster_with_sparse_knn_incremental(
     embeddings: np.ndarray,
-    existing_clusters: Optional[dict] = None,
+    existing_clusters: dict | None = None,
     k: int = 5,
     distance_threshold: float = 0.3,
-    min_cluster_size: int = 3
-) -> Tuple[np.ndarray, dict]:
+    min_cluster_size: int = 3,
+) -> tuple[np.ndarray, dict]:
     """
     Incremental sparse KNN clustering for new articles only.
 
@@ -176,10 +170,7 @@ def cluster_with_sparse_knn_incremental(
     # For new articles, just do regular sparse KNN clustering
     # In a full implementation, we'd also try to match against existing clusters
     labels = cluster_with_sparse_knn(
-        embeddings,
-        k=k,
-        distance_threshold=distance_threshold,
-        min_cluster_size=min_cluster_size
+        embeddings, k=k, distance_threshold=distance_threshold, min_cluster_size=min_cluster_size
     )
 
     # Update clusters dict with new cluster assignments
@@ -193,7 +184,7 @@ def cluster_with_sparse_knn_incremental(
     return labels, updated_clusters
 
 
-def get_cluster_anchor(embeddings: np.ndarray, indices: List[int]) -> int:
+def get_cluster_anchor(embeddings: np.ndarray, indices: list[int]) -> int:
     """
     Get the most representative (anchor) article for a cluster.
 
@@ -222,6 +213,7 @@ def get_cluster_anchor(embeddings: np.ndarray, indices: List[int]) -> int:
 
     # Compute pairwise similarities
     from sklearn.metrics.pairwise import cosine_similarity
+
     similarities = cosine_similarity(cluster_embeddings)
 
     # Get average similarity for each article
@@ -236,7 +228,7 @@ def match_articles_to_existing_clusters(
     new_embeddings: np.ndarray,
     existing_embeddings: np.ndarray,
     existing_clusters: dict,
-    similarity_threshold: float = 0.7
+    similarity_threshold: float = 0.7,
 ) -> np.ndarray:
     """
     Match new articles to existing clusters using anchor-based matching.
@@ -282,7 +274,9 @@ def match_articles_to_existing_clusters(
 
         if best_cluster != -1:
             labels[i] = best_cluster
-            logger.debug(f"Matched new article {i} to cluster {best_cluster} (sim={best_similarity:.3f})")
+            logger.debug(
+                f"Matched new article {i} to cluster {best_cluster} (sim={best_similarity:.3f})"
+            )
 
     n_matched = np.sum(labels != -1)
     logger.info(f"Matched {n_matched}/{len(new_embeddings)} new articles to existing clusters")

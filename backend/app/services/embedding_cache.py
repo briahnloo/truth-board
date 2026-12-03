@@ -11,11 +11,11 @@ OPTIMIZATION (V2): Fixed FIFO bug, now uses proper LRU with TTL eviction.
 """
 
 from time import time
-from typing import Dict, List, Tuple, Optional
+
 import numpy as np
 
 # LRU Cache entry: (embedding, access_time, creation_time)
-_embedding_cache: Dict[str, Tuple[np.ndarray, float, float]] = {}
+_embedding_cache: dict[str, tuple[np.ndarray, float, float]] = {}
 _cache_stats = {"hits": 0, "misses": 0, "evictions": 0}
 
 # Configuration
@@ -27,7 +27,7 @@ def _hash_text(text: str) -> str:
     """Create a deterministic hash of a single text"""
     try:
         return str(hash(text))
-    except:
+    except Exception:
         return str(hash(str(text)))
 
 
@@ -51,6 +51,7 @@ def _cleanup_expired_entries() -> int:
 
     if expired_keys:
         from loguru import logger
+
         logger.debug(f"Cache: Evicted {len(expired_keys)} expired entries (TTL-based cleanup)")
 
     return len(expired_keys)
@@ -68,7 +69,7 @@ def _cleanup_lru_eviction() -> None:
     # Sort by access time (ascending = oldest first)
     sorted_entries = sorted(
         _embedding_cache.items(),
-        key=lambda item: item[1][1]  # Sort by access_time (second element in tuple)
+        key=lambda item: item[1][1],  # Sort by access_time (second element in tuple)
     )
 
     # Remove oldest 20% of entries
@@ -80,10 +81,13 @@ def _cleanup_lru_eviction() -> None:
         _cache_stats["evictions"] += 1
 
     from loguru import logger
-    logger.debug(f"Cache: LRU eviction removed {num_to_remove} entries (cache size: {len(_embedding_cache)}/{CACHE_MAX_SIZE})")
+
+    logger.debug(
+        f"Cache: LRU eviction removed {num_to_remove} entries (cache size: {len(_embedding_cache)}/{CACHE_MAX_SIZE})"
+    )
 
 
-def get_cached_embeddings(texts: List[str]) -> Tuple[Optional[List], List[bool]]:
+def get_cached_embeddings(texts: list[str]) -> tuple[list | None, list[bool]]:
     """
     Get embeddings from cache if available, return None for cache misses.
 
@@ -145,7 +149,7 @@ def get_cached_embeddings(texts: List[str]) -> Tuple[Optional[List], List[bool]]
     return None, hit_flags
 
 
-def cache_embeddings(texts: List[str], embeddings: np.ndarray) -> None:
+def cache_embeddings(texts: list[str], embeddings: np.ndarray) -> None:
     """
     Store embeddings in cache for future reuse.
 
@@ -193,11 +197,7 @@ def get_cache_stats() -> dict:
         "hits": _cache_stats["hits"],
         "misses": _cache_stats["misses"],
         "evictions": _cache_stats["evictions"],
-        "hit_rate": (
-            round(_cache_stats["hits"] / total_accesses, 2)
-            if total_accesses > 0
-            else 0
-        ),
+        "hit_rate": (round(_cache_stats["hits"] / total_accesses, 2) if total_accesses > 0 else 0),
     }
 
 
@@ -207,4 +207,5 @@ def clear_cache() -> None:
     _embedding_cache.clear()
     _cache_stats = {"hits": 0, "misses": 0, "evictions": 0}
     from loguru import logger
+
     logger.debug("Cache cleared")

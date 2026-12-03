@@ -31,6 +31,7 @@ class MockArticle:
         self.timestamp = "2024-01-01"
         self.summary = summary
         self.entities_json = json.dumps(entities) if entities else None
+        self.source_country = None
 
 
 def create_mock_article(
@@ -77,7 +78,7 @@ def test_narrative_perspectives_clustering():
     )
 
     # Identify perspectives
-    perspectives = identify_narrative_perspectives(articles, embeddings)
+    perspectives, _ = identify_narrative_perspectives(articles, embeddings)
 
     # Should have at least 2 perspectives
     assert len(perspectives) >= 2
@@ -129,12 +130,12 @@ def test_calculate_narrative_coherence_with_conflict():
     articles = [
         create_mock_article(
             "Death toll rises to 50 in bombing",
-            "source1.com",
+            "theguardian.com",
             ["bombing", "deaths", "casualties"],
         ),
         create_mock_article(
             "Explosion at market, casualties unknown",
-            "source2.com",
+            "foxnews.com",
             ["explosion", "market"],
         ),
     ]
@@ -219,4 +220,3 @@ def test_serialization_to_json():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
-

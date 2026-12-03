@@ -1,19 +1,18 @@
 """FastAPI application entry point"""
 
-import os
 import sys
 from contextlib import asynccontextmanager
-
-from app.config import settings
-from app.db import check_db_health, init_db
-from app.routes import events, feeds, health, test_data
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 # Scheduler imports (always import, but conditionally start)
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.config import settings
+from app.db import check_db_health, init_db
+from app.routes import events, feeds, health, test_data
 from app.workers.scheduler import run_ingestion_pipeline
 
 scheduler = None
@@ -23,10 +22,14 @@ scheduler = None
 async def lifespan(app: FastAPI):
     """Application lifespan events"""
     global scheduler
-    
+
     # Startup
     print("Starting Truth Layer Backend...")
-    db_info = settings.database_url.split('@')[-1] if '@' in settings.database_url else settings.database_url
+    db_info = (
+        settings.database_url.split("@")[-1]
+        if "@" in settings.database_url
+        else settings.database_url
+    )
     print(f"Database: {db_info}")
     print(f"Allowed origins: {settings.allowed_origins}")
 
@@ -45,7 +48,6 @@ async def lifespan(app: FastAPI):
     # Start background scheduler (always enabled for production)
     # Uses lightweight pipeline on Render to prevent timeouts
     # Scheduler runs in separate thread pool to not block API
-    enable_scheduler = True  # Always enabled in production
 
     # Start scheduler
     if True:  # Always run
@@ -55,12 +57,12 @@ async def lifespan(app: FastAPI):
 
             scheduler = BackgroundScheduler(
                 executors={
-                    'default': ThreadPoolExecutor(max_workers=1),
+                    "default": ThreadPoolExecutor(max_workers=1),
                 },
                 job_defaults={
-                    'coalesce': True,
-                    'max_instances': 1,
-                }
+                    "coalesce": True,
+                    "max_instances": 1,
+                },
             )
             scheduler.add_job(
                 run_ingestion_pipeline,
@@ -81,7 +83,6 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             print(f"Failed to start scheduler: {e}")
             # If scheduler fails to start, continue without it
-            pass
     else:
         print("⏭️ Scheduler disabled (set ENABLE_SCHEDULER=true to enable)")
 

@@ -14,30 +14,30 @@ Key features:
 - Background archival process
 """
 
-from dataclasses import dataclass, asdict
-from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Tuple
-from enum import Enum
-import json
 import gzip
+import json
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import Enum
 
 from loguru import logger
 from sqlalchemy.orm import Session
 
-from app.models import Event, Article
-from app.config import settings
+from app.models import Article, Event
 
 
 class EventTier(Enum):
     """Event tier based on age"""
-    HOT = "hot"      # < 24 hours
-    WARM = "warm"    # 24 - 72 hours
-    COLD = "cold"    # > 72 hours
+
+    HOT = "hot"  # < 24 hours
+    WARM = "warm"  # 24 - 72 hours
+    COLD = "cold"  # > 72 hours
 
 
 @dataclass
 class EventTTLConfig:
     """Configuration for event TTL system"""
+
     hot_duration_hours: int = 24
     warm_duration_hours: int = 72
     cold_retention_days: int = 30
@@ -48,6 +48,7 @@ class EventTTLConfig:
 @dataclass
 class ArchivedEvent:
     """Archived event with compressed data"""
+
     event_id: int
     compressed_data: bytes  # gzip compressed JSON
     archived_at: datetime
@@ -57,13 +58,13 @@ class ArchivedEvent:
 
     def decompress(self) -> dict:
         """Decompress archived event data"""
-        return json.loads(gzip.decompress(self.compressed_data).decode('utf-8'))
+        return json.loads(gzip.decompress(self.compressed_data).decode("utf-8"))
 
 
 class EventTierManager:
     """Manages event tiers and archival"""
 
-    def __init__(self, config: Optional[EventTTLConfig] = None):
+    def __init__(self, config: EventTTLConfig | None = None):
         """
         Initialize event tier manager.
 
@@ -71,8 +72,8 @@ class EventTierManager:
             config: TTL configuration
         """
         self.config = config or EventTTLConfig()
-        self.archive: Dict[int, ArchivedEvent] = {}
-        self.tier_membership: Dict[int, EventTier] = {}
+        self.archive: dict[int, ArchivedEvent] = {}
+        self.tier_membership: dict[int, EventTier] = {}
 
     def determine_tier(self, event: Event) -> EventTier:
         """
@@ -103,7 +104,7 @@ class EventTierManager:
         db: Session,
         event: Event,
         include_articles: bool = False,
-    ) -> Optional[ArchivedEvent]:
+    ) -> ArchivedEvent | None:
         """
         Archive an event to compressed storage.
 
@@ -129,9 +130,7 @@ class EventTierManager:
 
             # Optionally include article summaries
             if include_articles:
-                articles = db.query(Article).filter(
-                    Article.event_id == event.id
-                ).all()
+                articles = db.query(Article).filter(Article.event_id == event.id).all()
                 event_data["articles"] = [
                     {
                         "id": a.id,
@@ -142,7 +141,7 @@ class EventTierManager:
                 ]
 
             # Convert to JSON
-            json_data = json.dumps(event_data).encode('utf-8')
+            json_data = json.dumps(event_data).encode("utf-8")
             original_size = len(json_data)
 
             # Compress
@@ -172,7 +171,7 @@ class EventTierManager:
             logger.error(f"Failed to archive event {event.id}: {e}")
             return None
 
-    def get_archived_event(self, event_id: int) -> Optional[dict]:
+    def get_archived_event(self, event_id: int) -> dict | None:
         """
         Retrieve archived event data.
 
@@ -192,7 +191,7 @@ class EventTierManager:
             logger.error(f"Failed to decompress event {event_id}: {e}")
             return None
 
-    def get_archive_stats(self) -> Dict[str, object]:
+    def get_archive_stats(self) -> dict[str, object]:
         """Get archival statistics"""
         if not self.archive:
             return {
@@ -218,8 +217,8 @@ class EventTierManager:
 def archive_old_events(
     db: Session,
     tier_manager: EventTierManager,
-    batch_size: Optional[int] = None,
-) -> Tuple[int, Dict[str, object]]:
+    batch_size: int | None = None,
+) -> tuple[int, dict[str, object]]:
     """
     Archive old events in batches.
 
@@ -236,16 +235,9 @@ def archive_old_events(
     batch_size = batch_size or tier_manager.config.archive_batch_size
 
     # Find events older than warm threshold
-    cutoff = datetime.utcnow() - timedelta(
-        hours=tier_manager.config.warm_duration_hours
-    )
+    cutoff = datetime.utcnow() - timedelta(hours=tier_manager.config.warm_duration_hours)
 
-    events_to_archive = (
-        db.query(Event)
-        .filter(Event.created_at < cutoff)
-        .limit(batch_size)
-        .all()
-    )
+    events_to_archive = db.query(Event).filter(Event.created_at < cutoff).limit(batch_size).all()
 
     if not events_to_archive:
         logger.debug("No events to archive")
@@ -260,17 +252,14 @@ def archive_old_events(
             archived_count += 1
 
     stats = tier_manager.get_archive_stats()
-    logger.info(
-        f"Archived {archived_count} events, "
-        f"freed {stats['memory_saved_mb']:.1f}MB"
-    )
+    logger.info(f"Archived {archived_count} events, " f"freed {stats['memory_saved_mb']:.1f}MB")
 
     return archived_count, stats
 
 
 def cleanup_expired_archives(
     tier_manager: EventTierManager,
-    retention_days: Optional[int] = None,
+    retention_days: int | None = None,
 ) -> int:
     """
     Remove archives older than retention period.
@@ -313,24 +302,21 @@ class EventTTLCache:
         """
         self.max_size = max_size
         self.ttl_hours = ttl_hours
-        self.cache: Dict[int, Tuple[Event, datetime]] = {}
-        self.access_times: Dict[int, datetime] = {}
+        self.cache: dict[int, tuple[Event, datetime]] = {}
+        self.access_times: dict[int, datetime] = {}
 
     def put(self, event: Event) -> None:
         """Add event to cache"""
         if len(self.cache) >= self.max_size:
             # Evict least recently used
-            lru_event_id = min(
-                self.access_times.keys(),
-                key=lambda k: self.access_times[k]
-            )
+            lru_event_id = min(self.access_times.keys(), key=lambda k: self.access_times[k])
             del self.cache[lru_event_id]
             del self.access_times[lru_event_id]
 
         self.cache[event.id] = (event, datetime.utcnow())
         self.access_times[event.id] = datetime.utcnow()
 
-    def get(self, event_id: int) -> Optional[Event]:
+    def get(self, event_id: int) -> Event | None:
         """Get event from cache"""
         if event_id not in self.cache:
             return None
@@ -363,7 +349,7 @@ class EventTTLCache:
 
         return len(to_delete)
 
-    def get_stats(self) -> Dict[str, int]:
+    def get_stats(self) -> dict[str, int]:
         """Get cache statistics"""
         return {
             "cached_events": len(self.cache),

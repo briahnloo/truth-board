@@ -13,22 +13,21 @@ This saves 300-500MB of memory by avoiding redundant clustering operations.
 """
 
 import json
-from dataclasses import dataclass, asdict
-from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Tuple, Generator
+from dataclasses import dataclass
+from datetime import datetime
 
 import numpy as np
 from loguru import logger
-from sqlalchemy.orm import Session
 from sklearn.metrics.pairwise import cosine_similarity
+from sqlalchemy.orm import Session
 
 from app.models import Article, Event
-from app.config import settings
 
 
 @dataclass
 class ClusterAnchor:
     """Represents a cluster anchor - a representative embedding for a cluster"""
+
     cluster_id: int
     event_id: int
     embedding: np.ndarray
@@ -60,6 +59,7 @@ class ClusterAnchor:
 @dataclass
 class IncrementalClusteringState:
     """Tracks state of incremental clustering system"""
+
     last_full_cluster: datetime
     anchor_count: int
     articles_clustered_since_full: int
@@ -78,18 +78,15 @@ class ClusterAnchorManager:
             cache_file: File path for persisting anchors
         """
         self.cache_file = cache_file
-        self.anchors: Dict[int, ClusterAnchor] = {}
+        self.anchors: dict[int, ClusterAnchor] = {}
         self.load_anchors()
 
     def load_anchors(self) -> None:
         """Load anchors from persistent storage"""
         try:
-            with open(self.cache_file, 'r') as f:
+            with open(self.cache_file, "r") as f:
                 data = json.load(f)
-                self.anchors = {
-                    int(k): ClusterAnchor.from_dict(v)
-                    for k, v in data.items()
-                }
+                self.anchors = {int(k): ClusterAnchor.from_dict(v) for k, v in data.items()}
                 logger.info(f"Loaded {len(self.anchors)} cluster anchors from cache")
         except FileNotFoundError:
             logger.debug(f"No anchor cache found at {self.cache_file}")
@@ -101,11 +98,8 @@ class ClusterAnchorManager:
     def save_anchors(self) -> None:
         """Save anchors to persistent storage"""
         try:
-            with open(self.cache_file, 'w') as f:
-                data = {
-                    str(k): v.to_dict()
-                    for k, v in self.anchors.items()
-                }
+            with open(self.cache_file, "w") as f:
+                data = {str(k): v.to_dict() for k, v in self.anchors.items()}
                 json.dump(data, f)
                 logger.debug(f"Saved {len(self.anchors)} anchors to cache")
         except Exception as e:
@@ -135,10 +129,8 @@ class ClusterAnchorManager:
         return cluster_id
 
     def find_best_match(
-        self,
-        embedding: np.ndarray,
-        similarity_threshold: float = 0.6
-    ) -> Optional[Tuple[int, float]]:
+        self, embedding: np.ndarray, similarity_threshold: float = 0.6
+    ) -> tuple[int, float] | None:
         """
         Find best matching anchor for an embedding.
 
@@ -153,13 +145,8 @@ class ClusterAnchorManager:
             return None
 
         # Compute similarities to all anchors
-        anchor_embeddings = np.array([
-            anchor.embedding for anchor in self.anchors.values()
-        ])
-        similarities = cosine_similarity(
-            embedding.reshape(1, -1),
-            anchor_embeddings
-        )[0]
+        anchor_embeddings = np.array([anchor.embedding for anchor in self.anchors.values()])
+        similarities = cosine_similarity(embedding.reshape(1, -1), anchor_embeddings)[0]
 
         # Find best match
         best_idx = np.argmax(similarities)
@@ -171,7 +158,7 @@ class ClusterAnchorManager:
 
         return None
 
-    def get_anchor(self, event_id: int) -> Optional[ClusterAnchor]:
+    def get_anchor(self, event_id: int) -> ClusterAnchor | None:
         """Get anchor for specific event"""
         return self.anchors.get(event_id)
 
@@ -179,8 +166,7 @@ class ClusterAnchorManager:
         """Get current clustering state"""
         # Calculate memory usage of anchors
         total_memory_mb = sum(
-            anchor.embedding.nbytes / (1024 * 1024)
-            for anchor in self.anchors.values()
+            anchor.embedding.nbytes / (1024 * 1024) for anchor in self.anchors.values()
         )
 
         return IncrementalClusteringState(
@@ -193,11 +179,11 @@ class ClusterAnchorManager:
 
 def match_articles_to_existing_clusters(
     db: Session,
-    new_articles: List[Article],
+    new_articles: list[Article],
     embeddings: np.ndarray,
     anchor_manager: ClusterAnchorManager,
     similarity_threshold: float = 0.6,
-) -> Dict[int, int]:
+) -> dict[int, int]:
     """
     Match new articles to existing clusters using anchors.
 
@@ -225,10 +211,7 @@ def match_articles_to_existing_clusters(
         embedding = embeddings[i]
 
         # Try to find matching cluster
-        match = anchor_manager.find_best_match(
-            embedding,
-            similarity_threshold
-        )
+        match = anchor_manager.find_best_match(embedding, similarity_threshold)
 
         if match:
             event_id, similarity = match
@@ -246,10 +229,7 @@ def match_articles_to_existing_clusters(
 
 
 def compute_cluster_anchor(
-    db: Session,
-    event_id: int,
-    articles: List[Article],
-    embeddings: np.ndarray
+    db: Session, event_id: int, articles: list[Article], embeddings: np.ndarray
 ) -> np.ndarray:
     """
     Compute anchor (representative embedding) for a cluster.
@@ -277,8 +257,7 @@ def compute_cluster_anchor(
     medoid_idx = np.argmax(avg_similarities)
 
     logger.debug(
-        f"Event {event_id}: Computed anchor using medoid "
-        f"(article {articles[medoid_idx].id})"
+        f"Event {event_id}: Computed anchor using medoid " f"(article {articles[medoid_idx].id})"
     )
 
     return embeddings[medoid_idx].astype(np.float32)
@@ -286,12 +265,12 @@ def compute_cluster_anchor(
 
 def incremental_cluster_articles(
     db: Session,
-    new_articles: List[Article],
+    new_articles: list[Article],
     embeddings: np.ndarray,
     anchor_manager: ClusterAnchorManager,
     similarity_threshold: float = 0.6,
     full_cluster_interval_hours: int = 168,  # Weekly
-) -> Tuple[Dict[int, int], Dict[str, object]]:
+) -> tuple[dict[int, int], dict[str, object]]:
     """
     Perform incremental clustering on new articles.
 
@@ -320,9 +299,7 @@ def incremental_cluster_articles(
             "memory_saved_mb": 0,
         }
 
-    logger.info(
-        f"Starting incremental clustering of {len(new_articles)} articles"
-    )
+    logger.info(f"Starting incremental clustering of {len(new_articles)} articles")
 
     # Step 1: Match articles to existing clusters
     matches = match_articles_to_existing_clusters(
@@ -388,16 +365,10 @@ def incremental_cluster_articles(
                     [unmatched_articles[i] for i in article_indices],
                     cluster_embeddings,
                 )
-                anchor_manager.add_anchor(
-                    event.id,
-                    anchor,
-                    len(article_indices)
-                )
+                anchor_manager.add_anchor(event.id, anchor, len(article_indices))
 
                 new_clusters += 1
-                logger.debug(
-                    f"Created new event {event.id} with {len(article_indices)} articles"
-                )
+                logger.debug(f"Created new event {event.id} with {len(article_indices)} articles")
 
         except Exception as e:
             logger.error(f"Failed to cluster unmatched articles: {e}")
@@ -447,9 +418,7 @@ def full_recluster_if_needed(
     """
     state = anchor_manager.get_state()
 
-    hours_since_cluster = (
-        (datetime.utcnow() - state.last_full_cluster).total_seconds() / 3600
-    )
+    hours_since_cluster = (datetime.utcnow() - state.last_full_cluster).total_seconds() / 3600
 
     if not force and hours_since_cluster < state.full_cluster_interval_hours:
         logger.debug(
@@ -461,7 +430,6 @@ def full_recluster_if_needed(
     logger.info("Starting full event re-clustering")
 
     try:
-        from app.services.cluster import cluster_articles
 
         # Get all events with articles
         events = db.query(Event).all()
@@ -469,15 +437,14 @@ def full_recluster_if_needed(
 
         for event in events:
             try:
-                articles = db.query(Article).filter(
-                    Article.event_id == event.id
-                ).limit(100).all()
+                articles = db.query(Article).filter(Article.event_id == event.id).limit(100).all()
 
                 if not articles:
                     continue
 
                 # Re-compute anchor
                 from app.services.embed import generate_embeddings
+
                 embeddings = generate_embeddings([a.title for a in articles])
 
                 anchor = compute_cluster_anchor(
@@ -486,11 +453,7 @@ def full_recluster_if_needed(
                     articles,
                     embeddings,
                 )
-                anchor_manager.add_anchor(
-                    event.id,
-                    anchor,
-                    len(articles)
-                )
+                anchor_manager.add_anchor(event.id, anchor, len(articles))
                 success += 1
 
             except Exception as e:

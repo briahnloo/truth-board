@@ -29,7 +29,7 @@ Coherence is 60% mean embedding similarity, 25% named-entity overlap (spaCy) and
 
 ## Stack
 
-FastAPI, SQLAlchemy and PostgreSQL on the backend; Next.js and TypeScript on the frontend; Docker Compose locally, Render and Vercel in deployment. CI runs Ruff, Black and pytest on every push.
+FastAPI, SQLAlchemy and PostgreSQL on the backend; Next.js and TypeScript on the frontend; Docker Compose locally, Render and Vercel in deployment. CI runs Ruff, Black, 109 backend tests and a frontend lint and build on every push. Four tests that download embedding models are left out of CI; run them with `pytest -m needs_model`.
 
 ## Run it locally
 

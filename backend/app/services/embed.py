@@ -4,15 +4,13 @@ PERFORMANCE: Includes caching to avoid regenerating embeddings for identical tex
 This reduces memory spikes and computation time in the clustering pipeline.
 """
 
-from typing import List
-
 import numpy as np
-from app.services.service_registry import get_embedding_model
+
 from app.services.embedding_cache import (
-    get_cached_embeddings,
     cache_embeddings,
-    get_cache_stats,
+    get_cached_embeddings,
 )
+from app.services.service_registry import get_embedding_model
 
 
 def get_model():
@@ -20,7 +18,7 @@ def get_model():
     return get_embedding_model()
 
 
-def generate_embeddings(texts: List[str]) -> np.ndarray:
+def generate_embeddings(texts: list[str]) -> np.ndarray:
     """
     Generate embeddings for a list of texts with caching.
 
@@ -90,6 +88,7 @@ def generate_embeddings(texts: List[str]) -> np.ndarray:
                     # Re-fetch from cache
                     text_hash = str(hash(text))
                     from app.services.embedding_cache import _embedding_cache
+
                     cached_entry = _embedding_cache[text_hash]
                     # Extract embedding from cache tuple (embedding, access_time, creation_time)
                     if isinstance(cached_entry, tuple):
