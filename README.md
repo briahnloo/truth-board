@@ -4,6 +4,8 @@ Truth Board groups news articles from many outlets into events and scores each e
 
 The score measures corroboration, not truth. A story that every wire service repeats wrongly still scores high.
 
+The hosted version (Vercel frontend, Render API) is no longer running; to see it work, run it locally as below.
+
 ## How an event is built
 
 1. Ingest. Workers pull articles from GDELT, RSS feeds, Reddit, and official feeds from USGS, WHO, NASA FIRMS, ReliefWeb and UN OCHA (`backend/app/services/fetch/`). NewsAPI and MediaStack fetchers exist but are optional.
