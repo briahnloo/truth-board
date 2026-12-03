@@ -26,7 +26,7 @@ from app.services.bias import BiasAnalyzer
 
 def backfill_bias_compass():
     """Calculate bias compass for all events without scores"""
-    print("🧭 Backfilling bias compass data...")
+    print("Backfilling bias compass data...")
     print(f"Database: {settings.database_url}\n")
 
     # Initialize database
@@ -39,7 +39,7 @@ def backfill_bias_compass():
         events = db.query(Event).filter(Event.bias_compass_json == None).all()
 
         if not events:
-            print("✅ No events need backfilling. All events have bias compass data.")
+            print("No events need backfilling. All events have bias compass data.")
             return
 
         print(f"Found {len(events)} events without bias compass data\n")
@@ -69,32 +69,32 @@ def backfill_bias_compass():
                 event.bias_compass_json = json.dumps(asdict(bias_score))
 
                 print(
-                    f"  ✅ Updated: Western={bias_score.geographic['western']:.2f}, "
+                    f"  Updated: Western={bias_score.geographic['western']:.2f}, "
                     f"Political Center={bias_score.political['center']:.2f}"
                 )
                 updated_count += 1
 
             except Exception as e:
-                print(f"  ❌ Error: {e}")
+                print(f"  Error: {e}")
                 continue
 
             # Commit every 10 events
             if i % 10 == 0:
                 db.commit()
-                print(f"\n💾 Committed batch ({i} events processed)\n")
+                print(f"\nCommitted batch ({i} events processed)\n")
 
         # Final commit
         db.commit()
 
         print("\n" + "=" * 60)
-        print("✅ Backfill complete!")
+        print("Backfill complete!")
         print(f"Updated: {updated_count} events")
         print(f"Skipped: {skipped_count} events (no articles)")
         print(f"Total: {len(events)} events processed")
         print("=" * 60)
 
         # Show statistics
-        print("\n📊 Bias distribution summary:")
+        print("\nBias distribution summary:")
 
         all_events = (
             db.query(Event).filter(Event.bias_compass_json != None).all()
@@ -118,7 +118,7 @@ def backfill_bias_compass():
             print(f"  Average Factual tone: {avg_factual * 100:.1f}%")
 
     except Exception as e:
-        print(f"\n❌ Fatal error: {e}")
+        print(f"\nFatal error: {e}")
         db.rollback()
         raise
 

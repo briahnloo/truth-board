@@ -24,7 +24,7 @@ def migrate():
         # Commit the transaction
         conn.commit()
         
-    print("✅ Added importance_score column and index to events table")
+    print("Added importance_score column and index to events table")
 
 
 if __name__ == "__main__":

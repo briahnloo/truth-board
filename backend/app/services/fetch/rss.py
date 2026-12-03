@@ -117,5 +117,5 @@ def fetch_rss_articles() -> List[Dict[str, Any]]:
         if thread.is_alive():
             logger.debug(f"RSS feed timeout after 10s ({feed_url})")
 
-    logger.info(f"✅ RSS: Fetched {len(articles)} articles from {len(RSS_FEEDS)} feeds")
+    logger.info(f"RSS: Fetched {len(articles)} articles from {len(RSS_FEEDS)} feeds")
     return articles

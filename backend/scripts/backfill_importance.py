@@ -19,7 +19,7 @@ def backfill_importance_scores():
         events = db.query(Event).all()
         total_events = len(events)
         
-        print(f"🔄 Processing {total_events} events...")
+        print(f"Processing {total_events} events...")
         
         for i, event in enumerate(events):
             # Calculate importance score
@@ -32,16 +32,16 @@ def backfill_importance_scores():
         # Commit all changes
         db.commit()
         
-        print(f"✅ Updated importance scores for {total_events} events")
+        print(f"Updated importance scores for {total_events} events")
         
         # Show some examples
-        print("\n📊 Sample importance scores:")
+        print("\nSample importance scores:")
         sample_events = db.query(Event).order_by(Event.importance_score.desc()).limit(5).all()
         for event in sample_events:
             print(f"  {event.importance_score:.1f} - {event.summary[:60]}...")
             
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f"Error: {e}")
         db.rollback()
         raise
     finally:

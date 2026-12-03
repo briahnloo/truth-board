@@ -275,7 +275,7 @@ def cluster_unmatched_articles(
             db.commit()
             events_created += 1
 
-    logger.info(f"✅ Created {events_created} new events")
+    logger.info(f"Created {events_created} new events")
 
     return events_created
 
@@ -384,7 +384,7 @@ def cluster_articles(db: Session) -> int:
         new_events_created = 0
     
     total_processed = new_events_created + len(updated_events)
-    logger.info(f"✅ Processed {total_processed} events ({new_events_created} new, {len(updated_events)} updated)")
+    logger.info(f"Processed {total_processed} events ({new_events_created} new, {len(updated_events)} updated)")
     
     return total_processed
 

@@ -1,7 +1,7 @@
 """Embedding storage compression using Product Quantization
 
 Compress embeddings 75% using quantization:
-- float32 (4 bytes) → uint8 (1 byte) per value
+- float32 (4 bytes) uint8 (1 byte) per value
 - From 1536 bytes to 384 bytes per 384-dim embedding
 - <1% accuracy loss for similarity tasks
 

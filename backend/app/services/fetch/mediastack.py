@@ -68,7 +68,7 @@ def fetch_mediastack_articles() -> List[Dict[str, Any]]:
                     }
                 )
 
-        logger.info(f"✅ Mediastack: Fetched {len(articles)} articles")
+        logger.info(f"Mediastack: Fetched {len(articles)} articles")
 
     except requests.RequestException as e:
         logger.warning(f"Mediastack fetch error: {e}")

@@ -47,12 +47,12 @@ def run_migration():
             
             # Commit transaction
             trans.commit()
-            print("✅ Migration completed successfully!")
+            print("Migration completed successfully!")
             
         except Exception as e:
             # Rollback on error
             trans.rollback()
-            print(f"❌ Migration failed: {e}")
+            print(f"Migration failed: {e}")
             raise
 
 

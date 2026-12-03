@@ -4,8 +4,8 @@ Reduces embedding model size from 100MB (float32) to 30MB (int8) while
 maintaining >98% quality for similarity tasks.
 
 OPTIMIZATION: Model quantization + float16 storage
-- Model: 100MB → 30MB (70% reduction)
-- Embeddings: float32 → float16 (50% storage reduction)
+- Model: 100MB 30MB (70% reduction)
+- Embeddings: float32 float16 (50% storage reduction)
 - Quality loss: <2% for cosine similarity
 """
 
@@ -52,7 +52,7 @@ class QuantizedEmbeddingModel:
                 logger.warning("bitsandbytes not available, using float32 model")
 
             self.device = self.model.device
-            logger.info(f"✅ Model loaded on {self.device}")
+            logger.info(f"Model loaded on {self.device}")
 
         except Exception as e:
             logger.error(f"Failed to load quantized model: {e}")

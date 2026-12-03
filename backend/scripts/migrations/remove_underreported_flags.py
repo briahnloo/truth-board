@@ -21,7 +21,7 @@ def migrate():
         
         count = result.rowcount
         
-    print(f"✅ Reset underreported flags for {count} events")
+    print(f"Reset underreported flags for {count} events")
     print("Note: Column preserved for backwards compatibility")
 
 

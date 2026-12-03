@@ -30,24 +30,24 @@ def run_migration():
         existing_columns = {row[1] for row in result}
         
         if "conflict_detected_at" in existing_columns:
-            print("✓ conflict_detected_at column already exists, skipping...")
+            print("conflict_detected_at column already exists, skipping...")
         else:
             print("Adding conflict_detected_at column...")
             db.execute(text("ALTER TABLE events ADD COLUMN conflict_detected_at DATETIME"))
-            print("✓ Added conflict_detected_at column")
+            print("Added conflict_detected_at column")
         
         if "conflict_history_json" in existing_columns:
-            print("✓ conflict_history_json column already exists, skipping...")
+            print("conflict_history_json column already exists, skipping...")
         else:
             print("Adding conflict_history_json column...")
             db.execute(text("ALTER TABLE events ADD COLUMN conflict_history_json TEXT"))
-            print("✓ Added conflict_history_json column")
+            print("Added conflict_history_json column")
         
         db.commit()
-        print("\n✅ Migration completed successfully!")
+        print("\nMigration completed successfully!")
         
     except Exception as e:
-        print(f"\n❌ Migration failed: {e}")
+        print(f"\nMigration failed: {e}")
         db.rollback()
         raise
     

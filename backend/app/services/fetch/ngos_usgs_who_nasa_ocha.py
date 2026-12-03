@@ -46,7 +46,7 @@ def fetch_reliefweb() -> List[Dict[str, Any]]:
                     }
                 )
 
-        logger.info(f"✅ ReliefWeb: Fetched {len(articles)} reports")
+        logger.info(f"ReliefWeb: Fetched {len(articles)} reports")
 
     except Exception as e:
         logger.debug(f"ReliefWeb fetch error: {e}")
@@ -94,7 +94,7 @@ def fetch_usgs_earthquakes() -> List[Dict[str, Any]]:
                     }
                 )
 
-        logger.info(f"✅ USGS: Fetched {len(articles)} earthquake events")
+        logger.info(f"USGS: Fetched {len(articles)} earthquake events")
 
     except Exception as e:
         logger.debug(f"USGS fetch error: {e}")
@@ -133,7 +133,7 @@ def fetch_who_don() -> List[Dict[str, Any]]:
                 }
             )
 
-        logger.info(f"✅ WHO DON: Fetched {len(articles)} outbreak alerts")
+        logger.info(f"WHO DON: Fetched {len(articles)} outbreak alerts")
 
     except Exception as e:
         logger.debug(f"WHO DON fetch error: {e}")
@@ -176,9 +176,9 @@ def fetch_nasa_firms() -> List[Dict[str, Any]]:
     #             "summary": f"Brightness: {row['bright_ti4']}K, Confidence: {row['confidence']}",
     #         })
     #
-    #     print(f"✅ NASA FIRMS: Fetched {len(articles)} fire alerts")
+    #     print(f"NASA FIRMS: Fetched {len(articles)} fire alerts")
     # except Exception as e:
-    #     print(f"❌ NASA FIRMS fetch error: {e}")
+    #     print(f"NASA FIRMS fetch error: {e}")
 
     return articles
 
@@ -227,7 +227,7 @@ def fetch_un_ocha() -> List[Dict[str, Any]]:
                     }
                 )
 
-        logger.info(f"✅ UN OCHA: Fetched {len(articles)} humanitarian datasets")
+        logger.info(f"UN OCHA: Fetched {len(articles)} humanitarian datasets")
 
     except Exception as e:
         logger.debug(f"UN OCHA fetch error: {e}")

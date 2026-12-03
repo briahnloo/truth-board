@@ -24,7 +24,7 @@ class TestINT8Quantization:
         model = QuantizedEmbeddingModel()
         assert model.model is not None
         assert model.device is not None
-        logger.info(f"✅ Quantized model loaded on {model.device}")
+        logger.info(f"Quantized model loaded on {model.device}")
 
     def test_float16_conversion(self):
         """Test float16 embedding storage"""
@@ -131,7 +131,7 @@ class TestDualTierEmbeddings:
         )
         assert tier == TIER_1
 
-        print("✅ Tier determination logic working correctly")
+        print("Tier determination logic working correctly")
 
     def test_dimension_mismatch_handling(self):
         """Test handling of cross-tier similarity"""
@@ -152,7 +152,7 @@ class TestDualTierEmbeddings:
         )
 
         assert -1.0 <= similarity <= 1.0
-        print(f"✅ Cross-tier similarity: {similarity:.3f}")
+        print(f"Cross-tier similarity: {similarity:.3f}")
 
     def test_memory_savings_estimate(self):
         """Test memory savings calculation"""
@@ -196,7 +196,7 @@ class TestEmbeddingCompression:
         relative_error = max_error / (np.max(np.abs(original)) + 1e-10)
         assert relative_error < 0.01, f"Relative error {relative_error} too high"
 
-        print(f"✅ Quantization/dequantization max error: {relative_error*100:.2f}%")
+        print(f"Quantization/dequantization max error: {relative_error*100:.2f}%")
 
     def test_quantization_quality_benchmark(self):
         """Test quantization quality on similarity tasks"""
@@ -248,7 +248,7 @@ class TestEmbeddingCompression:
         assert retrieved_old is not None
         assert np.allclose(retrieved_recent, recent_emb, atol=0.001)
 
-        print("✅ Adaptive compression storage working")
+        print("Adaptive compression storage working")
 
     def test_compression_memory_savings(self):
         """Test actual memory savings from compression"""
@@ -289,7 +289,7 @@ class TestEmbeddingCompression:
         error = np.max(np.abs(original - decoded)) / (np.max(np.abs(original)) + 1e-10)
         assert error < 0.01
 
-        print(f"✅ Storage codec compression: {(1-len(encoded)/original.nbytes)*100:.1f}% size reduction")
+        print(f"Storage codec compression: {(1-len(encoded)/original.nbytes)*100:.1f}% size reduction")
 
 
 class TestMigrationPath:
@@ -306,7 +306,7 @@ class TestMigrationPath:
 
         assert dequantized.dtype == np.float32
         assert np.allclose(dequantized, old_embeddings)
-        print("✅ Backward compatibility verified")
+        print("Backward compatibility verified")
 
     def test_mixed_precision_similarity(self):
         """Test similarity between mixed precision embeddings"""
@@ -321,7 +321,7 @@ class TestMigrationPath:
         sim = float(cosine_similarity([emb_f32], [emb_f16])[0, 0])
         assert abs(sim - 1.0) < 0.01  # Should be very close to 1.0
 
-        print(f"✅ Mixed precision similarity: {sim:.4f}")
+        print(f"Mixed precision similarity: {sim:.4f}")
 
     def test_migration_pipeline(self):
         """Test end-to-end migration pipeline"""

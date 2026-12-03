@@ -34,12 +34,12 @@ async def lifespan(app: FastAPI):
     try:
         init_db()
         if check_db_health():
-            print("✅ Database initialized and healthy")
+            print("Database initialized and healthy")
         else:
-            print("❌ Database health check failed")
+            print("Database health check failed")
             sys.exit(1)
     except Exception as e:
-        print(f"❌ Failed to initialize database: {e}")
+        print(f"Failed to initialize database: {e}")
         sys.exit(1)
 
     # Start background scheduler (always enabled for production)
@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
 
     # Start scheduler
     if True:  # Always run
-        print("🔄 Starting background scheduler...")
+        print("Starting background scheduler...")
         try:
             from apscheduler.executors.pool import ThreadPoolExecutor
 
@@ -70,7 +70,7 @@ async def lifespan(app: FastAPI):
                 replace_existing=True,
             )
             scheduler.start()
-            print("✅ Background scheduler started (15-minute interval)")
+            print("Background scheduler started (15-minute interval)")
 
             # Run once immediately in background (don't wait for it)
             scheduler.add_job(
@@ -79,7 +79,7 @@ async def lifespan(app: FastAPI):
                 name="Initial Pipeline Run",
             )
         except Exception as e:
-            print(f"⚠️ Failed to start scheduler: {e}")
+            print(f"Failed to start scheduler: {e}")
             # If scheduler fails to start, continue without it
             pass
     else:
@@ -92,7 +92,7 @@ async def lifespan(app: FastAPI):
     if scheduler:
         print("Stopping scheduler...")
         scheduler.shutdown()
-        print("✅ Scheduler stopped")
+        print("Scheduler stopped")
 
 
 # Create FastAPI app

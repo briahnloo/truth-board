@@ -65,11 +65,11 @@ class DualTierEmbeddingManager:
 
             # Load Tier 1 (large)
             self.tier1_model = SentenceTransformer(TIER_1.model_name)
-            logger.info(f"✅ Tier 1 model loaded: {TIER_1.model_name}")
+            logger.info(f"Tier 1 model loaded: {TIER_1.model_name}")
 
             # Load Tier 2 (small)
             self.tier2_model = SentenceTransformer(TIER_2.model_name)
-            logger.info(f"✅ Tier 2 model loaded: {TIER_2.model_name}")
+            logger.info(f"Tier 2 model loaded: {TIER_2.model_name}")
 
         except Exception as e:
             logger.error(f"Failed to load dual-tier models: {e}")

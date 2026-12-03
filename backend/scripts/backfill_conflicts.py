@@ -22,10 +22,10 @@ def create_test_event_data():
     try:
         # Check if we already have events
         existing_count = db.query(Event).count()
-        print(f"📊 Current events in database: {existing_count}")
+        print(f"Current events in database: {existing_count}")
 
         if existing_count > 0:
-            print("✅ Database already has events. Conflicts section should populate if they have 2+ sources.")
+            print("Database already has events. Conflicts section should populate if they have 2+ sources.")
 
             # Check how many would appear in conflicts
             conflicts_count = db.query(Event).filter(
@@ -34,15 +34,15 @@ def create_test_event_data():
                 (Event.category.in_(['politics', 'international'])) | (Event.category == None)
             ).count()
 
-            print(f"📍 Events with 2+ sources (politics/international): {conflicts_count}")
+            print(f"Events with 2+ sources (politics/international): {conflicts_count}")
 
             if conflicts_count == 0:
-                print("\n⚠️  No events with 2+ sources. This is why conflicts section is empty.")
-                print("→ Check your ingestion pipeline or manually ingest data.")
+                print("\n No events with 2+ sources. This is why conflicts section is empty.")
+                print("Check your ingestion pipeline or manually ingest data.")
 
             return
 
-        print("\n🔄 No events found. Creating test data...")
+        print("\nNo events found. Creating test data...")
 
         # Test Event 1: Gaza Coverage
         print("\n  Creating Gaza coverage event...")
@@ -108,7 +108,7 @@ def create_test_event_data():
         for article in db.query(Article).filter(Article.source.in_([s[0] for s in gaza_articles])).all():
             article.cluster_id = event1.id
 
-        print(f"    ✓ Created Gaza event (ID: {event1.id}) with {len(gaza_articles)} sources")
+        print(f"    Created Gaza event (ID: {event1.id}) with {len(gaza_articles)} sources")
 
         # Test Event 2: Trump Legal Case
         print("  Creating Trump legal case event...")
@@ -166,7 +166,7 @@ def create_test_event_data():
         for article in db.query(Article).filter(Article.source.in_([s[0] for s in trump_articles])).all():
             article.cluster_id = event2.id
 
-        print(f"    ✓ Created Trump event (ID: {event2.id}) with {len(trump_articles)} sources")
+        print(f"    Created Trump event (ID: {event2.id}) with {len(trump_articles)} sources")
 
         # Test Event 3: Border/Immigration
         print("  Creating border/immigration event...")
@@ -224,12 +224,12 @@ def create_test_event_data():
         for article in db.query(Article).filter(Article.source.in_([s[0] for s in border_articles])).all():
             article.cluster_id = event3.id
 
-        print(f"    ✓ Created border event (ID: {event3.id}) with {len(border_articles)} sources")
+        print(f"    Created border event (ID: {event3.id}) with {len(border_articles)} sources")
 
         # Commit all changes
         db.commit()
 
-        print(f"\n✅ Created 3 test conflict events with diverse source coverage!")
+        print(f"\nCreated 3 test conflict events with diverse source coverage!")
 
         # Verify
         total = db.query(Event).count()
@@ -239,13 +239,13 @@ def create_test_event_data():
             (Event.category.in_(['politics', 'international'])) | (Event.category == None)
         ).count()
 
-        print(f"\n📊 Database summary:")
+        print(f"\nDatabase summary:")
         print(f"   Total events: {total}")
         print(f"   Events with 2+ sources (politics/international): {conflicts}")
-        print(f"\n✨ These {conflicts} events should now appear in the conflicts section!")
+        print(f"\nThese {conflicts} events should now appear in the conflicts section!")
 
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f"Error: {e}")
         import traceback
         traceback.print_exc()
         db.rollback()
@@ -255,6 +255,6 @@ def create_test_event_data():
 
 
 if __name__ == "__main__":
-    print("🔄 Backfilling test conflict data for conflicts section...\n")
+    print("Backfilling test conflict data for conflicts section...\n")
     create_test_event_data()
-    print("\n💡 Restart your backend and hard refresh to see the conflicts section populate.")
+    print("\nRestart your backend and hard refresh to see the conflicts section populate.")

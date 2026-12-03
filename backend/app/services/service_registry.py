@@ -85,7 +85,7 @@ def get_embedding_model():
     def create_model():
         print(f"Loading embedding model: {settings.embedding_model}")
         model = SentenceTransformer(settings.embedding_model)
-        print("✅ Embedding model loaded")
+        print("Embedding model loaded")
         return model
 
     return get_instance("embedding_model", create_model)
@@ -103,15 +103,15 @@ def get_nlp_model():
         try:
             print("Loading spaCy model: en_core_web_sm")
             nlp = spacy.load("en_core_web_sm")
-            print("✅ spaCy model loaded")
+            print("spaCy model loaded")
             return nlp
         except OSError:
-            print("❌ spaCy model not found, downloading...")
+            print("spaCy model not found, downloading...")
             import subprocess
 
             subprocess.run(["python", "-m", "spacy", "download", "en_core_web_sm"])
             nlp = spacy.load("en_core_web_sm")
-            print("✅ spaCy model loaded")
+            print("spaCy model loaded")
             return nlp
 
     return get_instance("nlp_model", create_nlp)
@@ -129,10 +129,10 @@ def get_fact_checker():
         try:
             print("Loading FactChecker service")
             checker = FactChecker()
-            print("✅ FactChecker loaded")
+            print("FactChecker loaded")
             return checker
         except Exception as e:
-            print(f"⚠️  Warning: Could not load FactChecker: {e}")
+            print(f" Warning: Could not load FactChecker: {e}")
             return None
 
     return get_instance("fact_checker", create_fact_checker)

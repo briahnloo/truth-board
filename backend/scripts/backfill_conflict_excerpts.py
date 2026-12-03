@@ -26,7 +26,7 @@ def backfill_conflict_excerpts(max_events: int = 50):
     Args:
         max_events: Maximum number of events to process
     """
-    logger.info(f"🔄 Starting backfill of excerpts for conflict events...")
+    logger.info(f"Starting backfill of excerpts for conflict events...")
     
     with SessionLocal() as db:
         # Find all conflict events without excerpts
@@ -89,7 +89,7 @@ def backfill_conflict_excerpts(max_events: int = 50):
         
         db.commit()
         
-        logger.info(f"✅ Backfill complete:")
+        logger.info(f"Backfill complete:")
         logger.info(f"  - {total_conflicts} total conflicts checked")
         logger.info(f"  - {already_had} already had excerpts")
         logger.info(f"  - {processed} newly extracted")

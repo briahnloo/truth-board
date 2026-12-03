@@ -95,11 +95,11 @@ def backfill_categories():
     """Categorize all events that don't have a category yet."""
     
     if not db_path.exists():
-        print(f"❌ Database not found at {db_path}")
+        print(f"Database not found at {db_path}")
         return
     
-    print(f"🚀 Starting category backfill...\n")
-    print(f"📊 Database: {db_path}\n")
+    print(f"Starting category backfill...\n")
+    print(f"Database: {db_path}\n")
     
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
@@ -109,11 +109,11 @@ def backfill_categories():
     events = cursor.fetchall()
     
     if not events:
-        print("✅ All events already have categories!")
+        print("All events already have categories!")
         conn.close()
         return
     
-    print(f"📊 Found {len(events)} events to categorize...\n")
+    print(f"Found {len(events)} events to categorize...\n")
     
     categorized = 0
     for event_id, summary in events:
@@ -140,18 +140,18 @@ def backfill_categories():
             categorized += 1
             
             if categorized % 10 == 0:
-                print(f"✓ Categorized {categorized}/{len(events)} events...")
+                print(f"Categorized {categorized}/{len(events)} events...")
                 conn.commit()
         
         except Exception as e:
-            print(f"❌ Error categorizing event {event_id}: {e}")
+            print(f"Error categorizing event {event_id}: {e}")
             continue
     
     conn.commit()
-    print(f"\n✅ Successfully categorized {categorized} events!")
+    print(f"\nSuccessfully categorized {categorized} events!")
     
     # Show category breakdown
-    print("\n📈 Category breakdown:")
+    print("\nCategory breakdown:")
     for category in ['politics', 'international', 'natural_disaster', 'health', 'crime', 'other']:
         cursor.execute("SELECT COUNT(*) FROM events WHERE category = ?", (category,))
         count = cursor.fetchone()[0]
@@ -159,7 +159,7 @@ def backfill_categories():
             print(f"   {category}: {count} events")
     
     conn.close()
-    print(f"\n✨ Done! Database updated.")
+    print(f"\nDone! Database updated.")
 
 if __name__ == "__main__":
     backfill_categories()

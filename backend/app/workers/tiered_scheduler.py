@@ -61,7 +61,7 @@ def is_peak_hours() -> bool:
 
 def log_tier_metrics(tier: int, duration: float, items: int = 0, extra: str = ""):
     """Log tier execution metrics"""
-    status = "⚡" if duration < 10 else "⏱️" if duration < 30 else "⚠️"
+    status = "fast" if duration < 10 else "ok" if duration < 30 else "slow"
     msg = f"{status} TIER {tier}: {duration:.1f}s"
     if items:
         msg += f" ({items} items)"
@@ -77,7 +77,7 @@ def send_alert(message: str):
     try:
         requests.post(
             settings.discord_webhook_url,
-            json={"content": f"🚨 Truth Layer: {message}"},
+            json={"content": f"Truth Layer: {message}"},
             timeout=5
         )
     except Exception as e:
@@ -185,7 +185,7 @@ def run_tier2_standard_fetch() -> Tuple[int, int]:
                 try:
                     source_name, articles, error = future.result(timeout=30)
                     all_articles.extend(articles)
-                    status = "✓" if not error else "✗"
+                    status = "" if not error else ""
                     logger.debug(f"  {status} {source_name}: {len(articles)} articles")
                 except Exception as e:
                     logger.warning(f"Tier 2 result error: {type(e).__name__}")
@@ -460,7 +460,7 @@ def run_tier4_deep_analysis() -> Tuple[int, int]:
                             )
                             flagged += 1
                             if status == "false":
-                                send_alert(f"❌ False claim detected: {article.title[:60]}")
+                                send_alert(f"False claim detected: {article.title[:60]}")
                         db.commit()
                         checked += 1
 
@@ -522,9 +522,9 @@ def run_tier5_cleanup():
 
 def main():
     """Start optimized tiered scheduler"""
-    print("\n🚀 Truth Layer Tiered Scheduler Starting...")
+    print("\nTruth Layer Tiered Scheduler Starting...")
     print("=" * 70)
-    print(f"📊 Configuration:")
+    print(f"Configuration:")
     print(f"   Peak hours: {settings.peak_hours_start}:00-{settings.peak_hours_end}:00")
     print(f"   TIER 1 (GDELT): {settings.tier1_interval_peak}min peak / {settings.tier1_interval_offpeak}min off-peak")
     print(f"   TIER 2 (News): {settings.tier2_interval_peak}min peak / {settings.tier2_interval_offpeak}min off-peak")
@@ -585,7 +585,7 @@ def main():
         name="TIER 5: Maintenance",
     )
 
-    print("✅ Scheduler configured with 5 tiers")
+    print("Scheduler configured with 5 tiers")
     print(f"   Next TIER 1 in {tier1_interval}min")
     print(f"   Next TIER 2 in {tier2_interval}min")
     print(f"   Next TIER 3 in {settings.tier3_interval}min")
@@ -595,7 +595,7 @@ def main():
     try:
         scheduler.start()
     except (KeyboardInterrupt, SystemExit):
-        print("\n👋 Scheduler shutting down...")
+        print("\nScheduler shutting down...")
         scheduler.shutdown()
 
 

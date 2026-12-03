@@ -81,7 +81,7 @@ def send_discord_alert(message: str) -> None:
         return
 
     try:
-        payload = {"content": f"🚨 Truth Layer Alert: {message}"}
+        payload = {"content": f"Truth Layer Alert: {message}"}
         requests.post(settings.discord_webhook_url, json=payload, timeout=5)
         logger.debug("Discord alert sent successfully")
     except requests.Timeout:
@@ -234,7 +234,7 @@ def run_fact_check_pipeline(db: Session, max_articles: int = None) -> tuple[int,
 
                             if status == "false":
                                 alert_msg = (
-                                    f"❌ False claim: {article.title[:80]}... ({len(flags)} flags)"
+                                    f"False claim: {article.title[:80]}... ({len(flags)} flags)"
                                 )
                                 logger.warning(alert_msg)
                                 send_discord_alert(alert_msg)
@@ -286,7 +286,7 @@ def run_fact_check_pipeline(db: Session, max_articles: int = None) -> tuple[int,
 
                     if status == "false":
                         alert_msg = (
-                            f"❌ False claim: {article.title[:80]}... ({len(flags)} flags)"
+                            f"False claim: {article.title[:80]}... ({len(flags)} flags)"
                         )
                         logger.warning(alert_msg)
                         send_discord_alert(alert_msg)
@@ -721,10 +721,10 @@ def run_ingestion_pipeline() -> None:
 
     if use_lightweight or not os.getenv("RENDER"):
         # Default to lightweight on localhost/development
-        logger.info("🪶 Running lightweight pipeline (lightweight mode enabled)...")
+        logger.info("Running lightweight pipeline (lightweight mode enabled)...")
         from app.workers.lightweight_scheduler import run_lightweight_ingestion_with_timeout
         result = run_lightweight_ingestion_with_timeout(timeout_seconds=120)
-        logger.info(f"✅ Lightweight pipeline completed: {result}")
+        logger.info(f"Lightweight pipeline completed: {result}")
         return
     
     pipeline_start = time.time()
@@ -872,11 +872,11 @@ def update_scheduler_interval(scheduler) -> None:
 
 def main():
     """Main worker entry point"""
-    print("🚀 Truth Layer Worker Starting...")
+    print("Truth Layer Worker Starting...")
     print("="*70)
     
     db_info = settings.database_url.split('@')[-1] if '@' in settings.database_url else settings.database_url
-    print(f"📊 Configuration:")
+    print(f"Configuration:")
     print(f"   Database: {db_info}")
     print(f"   Peak interval: {settings.ingestion_interval_peak} minutes ({settings.peak_hours_start}:00-{settings.peak_hours_end}:00)")
     print(f"   Off-peak interval: {settings.ingestion_interval_offpeak} minutes")
@@ -921,15 +921,15 @@ def main():
     )
 
     # Run once immediately
-    print("🔄 Running initial ingestion...")
+    print("Running initial ingestion...")
     try:
         run_ingestion_pipeline()
     except Exception as e:
-        print(f"❌ Initial run failed: {e}\n")
+        print(f"Initial run failed: {e}\n")
 
     # Start scheduler
     period = "PEAK" if current_interval == settings.ingestion_interval_peak else "OFF-PEAK"
-    print(f"✅ Worker started in {period} mode")
+    print(f"Worker started in {period} mode")
     print(f"   Next ingestion in {current_interval} minutes")
     print(f"   Daily cleanup scheduled for 3:00 AM")
     print(f"   Interval will auto-adjust between peak/off-peak hours")
@@ -938,7 +938,7 @@ def main():
     try:
         scheduler.start()
     except (KeyboardInterrupt, SystemExit):
-        print("\n👋 Worker shutting down...")
+        print("\nWorker shutting down...")
         scheduler.shutdown()
 
 

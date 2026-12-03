@@ -68,7 +68,7 @@ def fetch_newsapi_articles() -> List[Dict[str, Any]]:
                     }
                 )
 
-        logger.info(f"✅ NewsAPI: Fetched {len(articles)} articles")
+        logger.info(f"NewsAPI: Fetched {len(articles)} articles")
 
     except requests.RequestException as e:
         logger.warning(f"NewsAPI fetch error: {e}")

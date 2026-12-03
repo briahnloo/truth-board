@@ -3,9 +3,9 @@
 dev:
 	@echo "Building and starting Truth Layer MVP..."
 	docker-compose up --build -d
-	@echo "✅ Backend API: http://localhost:8000"
-	@echo "✅ Frontend UI: http://localhost:3000"
-	@echo "✅ Health Check: http://localhost:8000/health"
+	@echo "Backend API: http://localhost:8000"
+	@echo "Frontend UI: http://localhost:3000"
+	@echo "Health Check: http://localhost:8000/health"
 
 down:
 	@echo "Stopping all services..."

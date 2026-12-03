@@ -77,7 +77,7 @@ def fetch_gdelt_articles(minutes: int = 15) -> List[Dict[str, Any]]:
                     }
                 )
 
-        logger.info(f"✅ GDELT: Fetched {len(articles)} articles")
+        logger.info(f"GDELT: Fetched {len(articles)} articles")
 
     except requests.RequestException as e:
         logger.warning(f"GDELT API error (skipping): {e}")

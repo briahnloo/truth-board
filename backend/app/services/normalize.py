@@ -190,10 +190,10 @@ def normalize_and_store(articles: List[Dict[str, Any]], db: Session) -> tuple[in
         # Reset the sequence to max_id + 1
         db.execute(text(f"SELECT setval('articles_raw_id_seq', {max_id + 1}, false)"))
         db.commit()
-        print(f"✅ PostgreSQL sequence reset to {max_id + 1}")
+        print(f"PostgreSQL sequence reset to {max_id + 1}")
     except Exception as e:
         db.rollback()
-        print(f"⚠️ Failed to reset sequence: {e}")
+        print(f"Failed to reset sequence: {e}")
         # Continue anyway - articles can still be stored
 
     # Pre-filter articles (validation + dedup + language)

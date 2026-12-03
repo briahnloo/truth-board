@@ -25,7 +25,7 @@ from app.services.embed import generate_embeddings
 
 def backfill_coherence():
     """Recalculate coherence for all events without scores"""
-    print("🔍 Backfilling coherence scores...")
+    print("Backfilling coherence scores...")
     print(f"Database: {settings.database_url}\n")
 
     # Initialize database
@@ -37,7 +37,7 @@ def backfill_coherence():
         events = db.query(Event).filter(Event.coherence_score == None).all()
 
         if not events:
-            print("✅ No events need backfilling. All events have coherence scores.")
+            print("No events need backfilling. All events have coherence scores.")
             return
 
         print(f"Found {len(events)} events without coherence scores\n")
@@ -82,31 +82,31 @@ def backfill_coherence():
                     event.conflict_explanation_json = json.dumps(asdict(explanation))
 
                 print(
-                    f"  ✅ Updated: coherence={coherence:.1f}, severity={severity}, articles={len(articles)}"
+                    f"  Updated: coherence={coherence:.1f}, severity={severity}, articles={len(articles)}"
                 )
                 updated_count += 1
 
             except Exception as e:
-                print(f"  ❌ Error: {e}")
+                print(f"  Error: {e}")
                 continue
 
             # Commit every 10 events
             if i % 10 == 0:
                 db.commit()
-                print(f"\n💾 Committed batch ({i} events processed)\n")
+                print(f"\nCommitted batch ({i} events processed)\n")
 
         # Final commit
         db.commit()
 
         print("\n" + "=" * 60)
-        print("✅ Backfill complete!")
+        print("Backfill complete!")
         print(f"Updated: {updated_count} events")
         print(f"Skipped: {skipped_count} events (single article)")
         print(f"Total: {len(events)} events processed")
         print("=" * 60)
 
         # Show statistics
-        print("\n📊 Coherence distribution:")
+        print("\nCoherence distribution:")
         high_coherence = (
             db.query(Event).filter(Event.coherence_score >= 80).count()
         )
@@ -128,15 +128,15 @@ def backfill_coherence():
         print(f"  Very Low (0-39): {very_low} events")
 
         conflicts = db.query(Event).filter(Event.has_conflict == True).count()
-        print(f"\n⚠️  Total conflicts: {conflicts} events")
+        print(f"\n Total conflicts: {conflicts} events")
 
         avg_coherence = db.query(Event).filter(Event.coherence_score != None).all()
         if avg_coherence:
             avg = sum(e.coherence_score for e in avg_coherence) / len(avg_coherence)
-            print(f"📈 Average coherence: {avg:.1f}")
+            print(f"Average coherence: {avg:.1f}")
 
     except Exception as e:
-        print(f"\n❌ Fatal error: {e}")
+        print(f"\nFatal error: {e}")
         db.rollback()
         raise
 

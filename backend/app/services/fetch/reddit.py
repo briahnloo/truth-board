@@ -73,5 +73,5 @@ def fetch_reddit_articles() -> List[Dict[str, Any]]:
         except Exception as e:
             logger.debug(f"Reddit processing error (r/{subreddit}): {e}")
 
-    logger.info(f"✅ Reddit: Fetched {len(articles)} posts from {len(SUBREDDITS)} subreddits")
+    logger.info(f"Reddit: Fetched {len(articles)} posts from {len(SUBREDDITS)} subreddits")
     return articles

@@ -69,8 +69,8 @@ def calculate_recency_score(event: Event) -> float:
     - 72h+: exponential decay (0.05 × e^(-hours_old/180), faster decay)
 
     Comparison with old brackets:
-    - 3-day-old article: 0.35 → 0.20 (43% reduction in score)
-    - 7-day-old article: 0.07 → 0.005 (93% reduction in score)
+    - 3-day-old article: 0.35 0.20 (43% reduction in score)
+    - 7-day-old article: 0.07 0.005 (93% reduction in score)
 
     Args:
         event: Event to calculate recency score for
@@ -110,7 +110,7 @@ def calculate_quality_score(event: Event) -> float:
     Returns:
         Quality score (0-1.0)
     """
-    # Normalize truth score (0-100 → 0-1.0)
+    # Normalize truth score (0-100 0-1.0)
     truth_component = (event.truth_score or 0) / 100.0
 
     # Normalize source diversity (target: 5+ sources = full score)

@@ -46,7 +46,7 @@ def get_postgres_engine():
 
 def get_table_data(session, model_class, table_name: str) -> List[Dict[str, Any]]:
     """Get all data from a table as dictionaries"""
-    print(f"📖 Reading {table_name} from local database...")
+    print(f"Reading {table_name} from local database...")
     
     # Get all records
     records = session.query(model_class).all()
@@ -63,12 +63,12 @@ def get_table_data(session, model_class, table_name: str) -> List[Dict[str, Any]
             record_dict[column.name] = value
         data.append(record_dict)
     
-    print(f"✓ Found {len(data)} records in {table_name}")
+    print(f"Found {len(data)} records in {table_name}")
     return data
 
 def insert_events(postgres_session, events_data: List[Dict[str, Any]]) -> None:
     """Insert events data into PostgreSQL"""
-    print(f"📝 Inserting {len(events_data)} events into PostgreSQL...")
+    print(f"Inserting {len(events_data)} events into PostgreSQL...")
     
     for i, event_data in enumerate(events_data):
         try:
@@ -131,18 +131,18 @@ def insert_events(postgres_session, events_data: List[Dict[str, Any]]) -> None:
             postgres_session.execute(text(insert_sql), event_data)
             
             if (i + 1) % 50 == 0:
-                print(f"  📝 Processed {i + 1}/{len(events_data)} events...")
+                print(f"  Processed {i + 1}/{len(events_data)} events...")
                 
         except Exception as e:
-            print(f"⚠️ Error inserting event {event_data.get('id', 'unknown')}: {e}")
+            print(f"Error inserting event {event_data.get('id', 'unknown')}: {e}")
             continue
     
     postgres_session.commit()
-    print(f"✓ Successfully inserted/updated {len(events_data)} events")
+    print(f"Successfully inserted/updated {len(events_data)} events")
 
 def insert_articles(postgres_session, articles_data: List[Dict[str, Any]]) -> None:
     """Insert articles data into PostgreSQL"""
-    print(f"📝 Inserting {len(articles_data)} articles into PostgreSQL...")
+    print(f"Inserting {len(articles_data)} articles into PostgreSQL...")
     
     batch_size = 50  # Process in smaller batches
     successful_inserts = 0
@@ -194,26 +194,26 @@ def insert_articles(postgres_session, articles_data: List[Dict[str, Any]]) -> No
             successful_inserts += len(batch)
             
             if (i + batch_size) % 500 == 0:
-                print(f"  📝 Processed {i + batch_size}/{len(articles_data)} articles...")
+                print(f"  Processed {i + batch_size}/{len(articles_data)} articles...")
                 
         except Exception as e:
-            print(f"⚠️ Error inserting batch {i//batch_size + 1}: {e}")
+            print(f"Error inserting batch {i//batch_size + 1}: {e}")
             postgres_session.rollback()  # Rollback the failed batch
             continue
     
-    print(f"✓ Successfully inserted/updated {successful_inserts} articles")
+    print(f"Successfully inserted/updated {successful_inserts} articles")
 
 def verify_migration(postgres_session) -> None:
     """Verify the migration was successful"""
-    print("🔍 Verifying migration...")
+    print("Verifying migration...")
     
     # Check events count
     events_count = postgres_session.execute(text("SELECT COUNT(*) FROM events")).scalar()
-    print(f"✓ Events in PostgreSQL: {events_count}")
+    print(f"Events in PostgreSQL: {events_count}")
     
     # Check articles count
     articles_count = postgres_session.execute(text("SELECT COUNT(*) FROM articles_raw")).scalar()
-    print(f"✓ Articles in PostgreSQL: {articles_count}")
+    print(f"Articles in PostgreSQL: {articles_count}")
     
     # Check for data integrity
     events_with_articles = postgres_session.execute(text("""
@@ -221,43 +221,43 @@ def verify_migration(postgres_session) -> None:
         FROM events e 
         JOIN articles_raw a ON e.id = a.cluster_id
     """)).scalar()
-    print(f"✓ Events with articles: {events_with_articles}")
+    print(f"Events with articles: {events_with_articles}")
     
     # Check truth scores
     avg_truth_score = postgres_session.execute(text("""
         SELECT AVG(truth_score) FROM events WHERE truth_score IS NOT NULL
     """)).scalar()
-    print(f"✓ Average truth score: {avg_truth_score:.2f}")
+    print(f"Average truth score: {avg_truth_score:.2f}")
     
-    print("🎉 Migration verification complete!")
+    print("Migration verification complete!")
 
 def main():
     """Main migration function"""
-    print("🚀 Starting SQLite to PostgreSQL migration...")
+    print("Starting SQLite to PostgreSQL migration...")
     print("=" * 60)
     
     try:
         # Connect to local SQLite database
-        print("📱 Connecting to local SQLite database...")
+        print("Connecting to local SQLite database...")
         sqlite_engine = get_sqlite_engine()
         sqlite_session = sessionmaker(bind=sqlite_engine)()
         
         # Connect to PostgreSQL database
-        print("☁️ Connecting to PostgreSQL database on Render...")
+        print("Connecting to PostgreSQL database on Render...")
         postgres_engine = get_postgres_engine()
         postgres_session = sessionmaker(bind=postgres_engine)()
         
         # Create tables in PostgreSQL if they don't exist
-        print("🏗️ Ensuring PostgreSQL tables exist...")
+        print("Ensuring PostgreSQL tables exist...")
         Base.metadata.create_all(bind=postgres_engine)
         
         # Get data from SQLite
-        print("\n📖 Reading data from local SQLite database...")
+        print("\nReading data from local SQLite database...")
         events_data = get_table_data(sqlite_session, Event, "events")
         articles_data = get_table_data(sqlite_session, Article, "articles_raw")
         
         # Insert data into PostgreSQL
-        print("\n📝 Transferring data to PostgreSQL...")
+        print("\nTransferring data to PostgreSQL...")
         if events_data:
             insert_events(postgres_session, events_data)
         
@@ -265,17 +265,17 @@ def main():
             insert_articles(postgres_session, articles_data)
         
         # Verify migration
-        print("\n🔍 Verifying migration...")
+        print("\nVerifying migration...")
         verify_migration(postgres_session)
         
         print("\n" + "=" * 60)
-        print("🎉 Migration successful!")
-        print(f"✅ Transferred {len(events_data)} events and {len(articles_data)} articles")
-        print("🌐 Your data is now live at: https://truthboard.vercel.app")
+        print("Migration successful!")
+        print(f"Transferred {len(events_data)} events and {len(articles_data)} articles")
+        print("Your data is now live at: https://truthboard.vercel.app")
         
     except Exception as e:
-        print(f"\n❌ Migration failed: {e}")
-        print("💡 Make sure your DATABASE_URL is correct and accessible")
+        print(f"\nMigration failed: {e}")
+        print("Make sure your DATABASE_URL is correct and accessible")
         sys.exit(1)
     
     finally:

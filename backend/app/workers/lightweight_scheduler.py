@@ -36,7 +36,7 @@ def run_lightweight_ingestion() -> Dict:
 
     This ensures data ingestion works independently without external API dependencies.
     """
-    logger.info("🚀 Starting lightweight ingestion pipeline...")
+    logger.info("Starting lightweight ingestion pipeline...")
     
     start_time = time.time()
     stats = {
@@ -53,7 +53,7 @@ def run_lightweight_ingestion() -> Dict:
         db = SessionLocal()
         
         # Step 1: Fetch from lightweight sources only
-        logger.info("📡 Step 1: Fetching articles from lightweight sources...")
+        logger.info("Step 1: Fetching articles from lightweight sources...")
         
         all_articles = []
         
@@ -61,9 +61,9 @@ def run_lightweight_ingestion() -> Dict:
         try:
             rss_articles = fetch_rss_articles()
             all_articles.extend(rss_articles)
-            logger.info(f"✅ RSS: {len(rss_articles)} articles")
+            logger.info(f"RSS: {len(rss_articles)} articles")
         except Exception as e:
-            logger.error(f"❌ RSS failed: {e}")
+            logger.error(f"RSS failed: {e}")
             stats["errors"].append(f"RSS: {str(e)}")
         
         # NewsAPI (if key available)
@@ -71,59 +71,59 @@ def run_lightweight_ingestion() -> Dict:
             try:
                 newsapi_articles = fetch_newsapi_articles()
                 all_articles.extend(newsapi_articles)
-                logger.info(f"✅ NewsAPI: {len(newsapi_articles)} articles")
+                logger.info(f"NewsAPI: {len(newsapi_articles)} articles")
             except Exception as e:
-                logger.error(f"❌ NewsAPI failed: {e}")
+                logger.error(f"NewsAPI failed: {e}")
                 stats["errors"].append(f"NewsAPI: {str(e)}")
 
         # GDELT (no API key needed, breaking news)
         try:
             gdelt_articles = fetch_gdelt_articles()
             all_articles.extend(gdelt_articles)
-            logger.info(f"✅ GDELT: {len(gdelt_articles)} articles")
+            logger.info(f"GDELT: {len(gdelt_articles)} articles")
         except Exception as e:
-            logger.error(f"❌ GDELT failed: {e}")
+            logger.error(f"GDELT failed: {e}")
             stats["errors"].append(f"GDELT: {str(e)}")
 
         # Reddit (no API key needed)
         try:
             reddit_articles = fetch_reddit_articles()
             all_articles.extend(reddit_articles)
-            logger.info(f"✅ Reddit: {len(reddit_articles)} articles")
+            logger.info(f"Reddit: {len(reddit_articles)} articles")
         except Exception as e:
-            logger.error(f"❌ Reddit failed: {e}")
+            logger.error(f"Reddit failed: {e}")
             stats["errors"].append(f"Reddit: {str(e)}")
 
         # NGO/Government sources (USGS earthquakes, WHO, UN OCHA, ReliefWeb - no keys needed)
         try:
             ngo_articles = fetch_all_ngo_gov()
             all_articles.extend(ngo_articles)
-            logger.info(f"✅ NGO/Gov sources: {len(ngo_articles)} articles")
+            logger.info(f"NGO/Gov sources: {len(ngo_articles)} articles")
         except Exception as e:
-            logger.error(f"❌ NGO/Gov failed: {e}")
+            logger.error(f"NGO/Gov failed: {e}")
             stats["errors"].append(f"NGO/Gov: {str(e)}")
 
         stats["articles_fetched"] = len(all_articles)
         
         if not all_articles:
-            logger.warning("⚠️ No articles fetched, skipping processing")
+            logger.warning("No articles fetched, skipping processing")
             return stats
         
         # Step 2: Normalize and store (lightweight)
-        logger.info("📝 Step 2: Normalizing and storing articles...")
+        logger.info("Step 2: Normalizing and storing articles...")
         try:
             stored_count, _ = normalize_and_store(all_articles, db)
             stats["articles_stored"] = stored_count
-            logger.info(f"✅ Stored {stored_count} articles")
+            logger.info(f"Stored {stored_count} articles")
         except Exception as e:
-            logger.error(f"❌ Normalization failed: {e}")
+            logger.error(f"Normalization failed: {e}")
             stats["errors"].append(f"Normalization: {str(e)}")
             return stats
         
         # Step 3: Create events from articles (lightweight - no clustering)
         # In lightweight mode, create one event per article for search functionality
         # This enables search while avoiding expensive DBSCAN clustering
-        logger.info("📊 Step 3: Creating events from articles (lightweight mode)...")
+        logger.info("Step 3: Creating events from articles (lightweight mode)...")
         try:
             from datetime import datetime
 
@@ -161,10 +161,10 @@ def run_lightweight_ingestion() -> Dict:
 
             db.commit()
             stats["events_created"] = events_created
-            logger.info(f"✅ Created {events_created} events from recent articles")
+            logger.info(f"Created {events_created} events from recent articles")
         except Exception as e:
             db.rollback()
-            logger.error(f"⚠️  Event creation failed: {e}")
+            logger.error(f" Event creation failed: {e}")
             # Don't fail the whole pipeline, continue without events
             stats["events_created"] = 0
 
@@ -178,13 +178,13 @@ def run_lightweight_ingestion() -> Dict:
         elapsed = time.time() - start_time
         stats["duration_seconds"] = round(elapsed, 2)
         
-        logger.info(f"✅ Lightweight ingestion completed in {elapsed:.1f}s")
-        logger.info(f"📊 Stats: {stats['articles_fetched']} fetched, {stats['articles_stored']} stored, {stats['events_created']} events, {stats['events_scored']} scored")
+        logger.info(f"Lightweight ingestion completed in {elapsed:.1f}s")
+        logger.info(f"Stats: {stats['articles_fetched']} fetched, {stats['articles_stored']} stored, {stats['events_created']} events, {stats['events_scored']} scored")
         
         return stats
         
     except Exception as e:
-        logger.error(f"❌ Lightweight ingestion failed: {e}")
+        logger.error(f"Lightweight ingestion failed: {e}")
         stats["errors"].append(f"Pipeline: {str(e)}")
         return stats
 
@@ -226,7 +226,7 @@ def run_lightweight_ingestion_with_timeout(timeout_seconds: int = 25) -> Dict:
 
     # Check for exceptions
     if exception_container:
-        logger.error(f"❌ Ingestion failed with exception: {exception_container['exception']}")
+        logger.error(f"Ingestion failed with exception: {exception_container['exception']}")
         return {
             "articles_fetched": 0,
             "articles_stored": 0,

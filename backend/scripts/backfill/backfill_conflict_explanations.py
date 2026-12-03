@@ -80,7 +80,7 @@ def backfill_explanations(limit=None):
                             explanation['key_difference'] = new_explanation
                             event.conflict_explanation_json = json.dumps(explanation)
                             updated += 1
-                            print(f"✓ Updated event {event.id}: {(event.summary or event.title)[:60]}...")
+                            print(f"Updated event {event.id}: {(event.summary or event.title)[:60]}...")
                         else:
                             print(f"⊘ Skipped event {event.id}: LLM generation returned None")
                             skipped += 1
@@ -92,12 +92,12 @@ def backfill_explanations(limit=None):
                     skipped += 1
                         
             except Exception as e:
-                print(f"✗ Failed to update event {event.id}: {e}")
+                print(f"Failed to update event {event.id}: {e}")
                 failed += 1
                 continue
         
         db.commit()
-        print(f"\n✅ Backfill complete:")
+        print(f"\nBackfill complete:")
         print(f"   • Updated: {updated}/{len(events)} events")
         print(f"   • Skipped: {skipped} events")
         print(f"   • Failed: {failed} events")

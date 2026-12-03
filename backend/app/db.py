@@ -66,26 +66,26 @@ def run_migrations() -> None:
         
         # Add category column if it doesn't exist
         if 'category' not in columns:
-            print("➕ Adding 'category' column...")
+            print("Adding 'category' column...")
             db.execute(text("ALTER TABLE events ADD COLUMN category VARCHAR(50)"))
             db.commit()
-            print("✓ Added 'category' column")
+            print("Added 'category' column")
         
         # Add category_confidence column if it doesn't exist
         if 'category_confidence' not in columns:
-            print("➕ Adding 'category_confidence' column...")
+            print("Adding 'category_confidence' column...")
             if is_postgres:
                 db.execute(text("ALTER TABLE events ADD COLUMN category_confidence DOUBLE PRECISION"))
             else:
                 db.execute(text("ALTER TABLE events ADD COLUMN category_confidence FLOAT"))
             db.commit()
-            print("✓ Added 'category_confidence' column")
+            print("Added 'category_confidence' column")
         
         db.close()
-        print("✅ Database migrations completed")
+        print("Database migrations completed")
         
     except Exception as e:
-        print(f"⚠️ Migration error: {e}")
+        print(f"Migration error: {e}")
         # Don't fail startup if migrations fail
         pass
 

@@ -193,7 +193,7 @@ def score_all_events(db: Session) -> int:
 
     db.commit()
 
-    print(f"✅ Scored {len(events)} events")
+    print(f"Scored {len(events)} events")
 
     return len(events)
 
@@ -218,6 +218,6 @@ def score_recent_events(db: Session, hours: int = 24) -> int:
 
     db.commit()
 
-    print(f"✅ Scored {len(events)} recent events")
+    print(f"Scored {len(events)} recent events")
 
     return len(events)
